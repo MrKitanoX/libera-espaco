@@ -10,7 +10,7 @@
 #define MyAppName "LiberaEspaço"
 #define MyAppExeName "LiberaEspaco.exe"
 #define MyAppPublisher "LiberaEspaço"
-#define MyAppURL "https://github.com/"
+#define MyAppURL "https://github.com/MrKitanoX/libera-espaco"
 #define SourceDir "..\publish"
 
 [Setup]
