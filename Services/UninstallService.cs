@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using LiberaEspaco.Models;
+
+namespace LiberaEspaco.Services;
+
+public sealed record UninstallOutcome(bool Started, int ExitCode, string Message, bool RebootRequired = false);
+
+public static class UninstallService
+{
+    public static (string Exe, string Args, string Description) BuildCommand(InstalledApp app, bool quiet)
+    {
+        if (app.Kind == AppKind.StoreApp)
+        {
+            return ("powershell.exe",
+                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Remove-AppxPackage -Package '" + app.PackageFullName.Replace("'", "''") + "'\"",
+                "Remove-AppxPackage " + app.PackageFullName);
+        }
+
+        var cmd = quiet && app.QuietUninstallString.Length > 0 ? app.QuietUninstallString : app.UninstallString;
+        cmd = Environment.ExpandEnvironmentVariables(cmd);
+
+        // Windows Installer
+        if (cmd.Contains("msiexec", StringComparison.OrdinalIgnoreCase) || (app.IsWindowsInstaller && app.ProductCode.Length > 0))
+        {
+            var guid = app.ProductCode.Length > 0 ? app.ProductCode : InstalledAppsService.GuidRegex().Match(cmd).Value;
+            if (guid.Length > 0)
+            {
+                var args = "/x " + guid + (quiet ? " /qn /norestart" : "");
+                return ("msiexec.exe", args, "msiexec.exe " + args);
+            }
+        }
+
+        var (exe, rest) = CommandLine.Split(cmd);
+        if (quiet && app.QuietUninstallString.Length == 0)
+        {
+            var exeName = Path.GetFileNameWithoutExtension(exe);
+            if (Regex.IsMatch(exeName, @"^unins\d+$", RegexOptions.IgnoreCase))            // Inno Setup
+                rest = (rest + " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART").Trim();
+            else if (Regex.IsMatch(exeName, @"^(uninst(all)?|un_a|uninstaller)$", RegexOptions.IgnoreCase)) // NSIS
+                rest = (rest + " /S").Trim();
+        }
+        return (exe, rest, (exe.Contains(' ') ? "\"" + exe + "\"" : exe) + (rest.Length > 0 ? " " + rest : ""));
+    }
+
+    public static async Task<UninstallOutcome> RunAsync(InstalledApp app, bool quiet, CancellationToken ct)
+    {
+        var (exe, args, description) = BuildCommand(app, quiet);
+        if (exe.Length == 0)
+            return new UninstallOutcome(false, -1, "Este programa não possui comando de desinstalação registrado.");
+
+        if (Path.IsPathRooted(exe) && !File.Exists(exe))
+            return new UninstallOutcome(false, -1, "O desinstalador não foi encontrado em:\n" + exe);
+
+        Log.Info("Executando desinstalador: " + description);
+
+        var psi = new ProcessStartInfo(exe, args) { UseShellExecute = true };
+        if (app.Kind == AppKind.StoreApp) { psi.UseShellExecute = false; psi.CreateNoWindow = true; }
+        var wd = Path.IsPathRooted(exe) ? Path.GetDirectoryName(exe) : null;
+        if (wd is not null && Directory.Exists(wd)) psi.WorkingDirectory = wd;
+
+        Process? process;
+        try { process = Process.Start(psi); }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao iniciar desinstalador", ex);
+            return new UninstallOutcome(false, -1, "Não foi possível iniciar o desinstalador: " + ex.Message);
+        }
+        if (process is null) return new UninstallOutcome(false, -1, "O desinstalador não iniciou.");
+
+        int exitCode;
+        using (process)
+        {
+            try { await process.WaitForExitAsync(ct); }
+            catch (OperationCanceledException) { return new UninstallOutcome(true, -1, "Cancelado pelo usuário."); }
+            exitCode = SafeExitCode(process);
+        }
+
+        // Desinstaladores NSIS/Inno copiam-se para %TEMP% e o processo original encerra na hora.
+        await WaitForDetachedUninstallersAsync(exe, ct);
+
+        var reboot = exitCode is 3010 or 1641;
+        var msg = exitCode switch
+        {
+            0 => "Desinstalador concluído.",
+            3010 or 1641 => "Desinstalador concluído; o Windows pede reinicialização.",
+            1602 => "Desinstalação cancelada pelo usuário no desinstalador.",
+            1605 => "O Windows Installer informa que o produto já não está instalado.",
+            _ => "Desinstalador encerrou com código " + exitCode + "."
+        };
+        Log.Info(msg);
+        return new UninstallOutcome(true, exitCode, msg, reboot);
+    }
+
+    private static int SafeExitCode(Process p)
+    {
+        try { return p.ExitCode; } catch { return 0; }
+    }
+
+    private static async Task WaitForDetachedUninstallersAsync(string originalExe, CancellationToken ct)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(originalExe);
+        var deadline = DateTime.UtcNow.AddMinutes(15);
+        await Task.Delay(1500, ct);
+        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        {
+            var running = Process.GetProcesses();
+            var busy = false;
+            foreach (var p in running)
+            {
+                try
+                {
+                    var n = p.ProcessName;
+                    if (n.StartsWith("Au_", StringComparison.OrdinalIgnoreCase)     // NSIS
+                        || n.StartsWith("_iu", StringComparison.OrdinalIgnoreCase)  // Inno Setup
+                        || n.StartsWith("Un_", StringComparison.OrdinalIgnoreCase)
+                        || (baseName.Length > 0 && !baseName.Equals("msiexec", StringComparison.OrdinalIgnoreCase)
+                            && !baseName.Equals("powershell", StringComparison.OrdinalIgnoreCase)
+                            && n.Equals(baseName, StringComparison.OrdinalIgnoreCase)))
+                    { busy = true; }
+                }
+                catch { }
+                finally { p.Dispose(); }
+                if (busy) break;
+            }
+            if (!busy) return;
+            await Task.Delay(700, ct);
+        }
+    }
+
+    /// <summary>Cria um ponto de restauração do sistema (pode levar alguns segundos).</summary>
+    public static Task<(bool Ok, string Message)> CreateRestorePointAsync(string description) => Task.Run(() =>
+    {
+        var script = "Checkpoint-Computer -Description '" + description.Replace("'", "''") + "' -RestorePointType APPLICATION_UNINSTALL";
+        var (code, output) = ProcessUtil.Run("powershell.exe",
+            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + script + "\"", 180000);
+        if (code == 0 && !output.Contains("Checkpoint-Computer :", StringComparison.OrdinalIgnoreCase)
+                      && !output.Contains("não pode", StringComparison.OrdinalIgnoreCase)
+                      && !output.Contains("cannot", StringComparison.OrdinalIgnoreCase))
+            return (true, "Ponto de restauração criado.");
+        var reason = output.Length > 0 ? output : "código " + code;
+        if (reason.Contains("1440", StringComparison.Ordinal) || reason.Contains("24 horas", StringComparison.OrdinalIgnoreCase) || reason.Contains("24 hours", StringComparison.OrdinalIgnoreCase))
+            reason = "O Windows só permite um ponto de restauração a cada 24 horas por padrão. Já existe um ponto recente.";
+        else if (reason.Contains("Restauração do Sistema", StringComparison.OrdinalIgnoreCase) || reason.Contains("System Restore", StringComparison.OrdinalIgnoreCase))
+            reason = "A Restauração do Sistema parece estar desativada para a unidade do sistema.";
+        return (false, reason);
+    });
+}

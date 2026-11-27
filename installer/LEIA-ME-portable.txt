@@ -1,0 +1,26 @@
+﻿LiberaEspaço — versão portable
+==============================
+
+Não precisa instalar nem ter o .NET na máquina: é só extrair a pasta e abrir LiberaEspaco.exe.
+O Windows vai pedir permissão de administrador (o programa precisa dela para remover chaves de
+registro do sistema, serviços e arquivos em Program Files).
+
+Arquivos desta pasta
+  LiberaEspaco.exe   o programa (arquivo único)
+  portable.txt       marca o modo portable: logs e backups de registro ficam em .\data
+                     (apague este arquivo para usar %LOCALAPPDATA%\LiberaEspaco como na versão instalada)
+  README.md          documentação completa
+  LEIA-ME.txt        este arquivo
+
+O que ele faz
+  • Lista todos os programas instalados (incluindo apps da Microsoft Store).
+  • Desinstala pelo desinstalador oficial e depois faz a varredura profunda de resquícios em pastas,
+    AppData, Documentos, atalhos, registro, serviços, tarefas agendadas e PATH.
+  • Remove à força entradas quebradas (finaliza processos, toma posse de arquivos e chaves).
+  • Pesquisa o programa e cada resquício no Google.
+  • Liberar espaço: limpa temporários e caches (navegadores, apps, miniaturas, relatórios de erro…).
+
+Segurança
+  • Chaves de registro são exportadas em .reg (pasta data\backups) antes de serem apagadas.
+  • Crie um ponto de restauração pelo botão do programa antes de limpezas grandes.
+  • Itens de confiança baixa vêm desmarcados: confira antes de marcar.

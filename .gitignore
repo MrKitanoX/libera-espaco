@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+dist/
+installer/output/
+*.user
+*.suo
+.vs/
+app.test.manifest
