@@ -1,0 +1,269 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
+using LiberaEspaco.Infrastructure;
+using LiberaEspaco.Models;
+using LiberaEspaco.Services;
+using LiberaEspaco.Views;
+
+namespace LiberaEspaco.ViewModels;
+
+public sealed class CleanupViewModel : PageViewModel
+{
+    private CancellationTokenSource? _analyzeCts;
+
+    public CleanupViewModel()
+    {
+        CategoriesView = CollectionViewSource.GetDefaultView(Categories);
+        CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CleanupCategory.Group)));
+
+        RescanCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
+        CleanCommand = new RelayCommand(() => _ = CleanSelectedAsync(), () => !IsBusy && !IsScanning && Categories.Any(c => c.IsSelected && c.IsAvailable));
+        SelectDefaultCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.DefaultSelected && c.IsAvailable; });
+        SelectAllCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.IsAvailable; });
+        SelectNoneCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = false; });
+        SaveScheduleCommand = new RelayCommand(SaveSchedule, () => !IsBusy);
+        UseSelectionForScheduleCommand = new RelayCommand(() =>
+        {
+            ScheduleCategoryIds = Categories.Where(c => c.IsSelected && c.IsAvailable).Select(c => c.Id).ToList();
+            ScheduleDirty = true;
+        }, () => Categories.Any(c => c.IsSelected && c.IsAvailable));
+
+        foreach (var c in CleanupService.BuildCategories())
+        {
+            c.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(CleanupCategory.IsSelected) or nameof(CleanupCategory.SizeBytes) or nameof(CleanupCategory.IsScanning))
+                    UpdateSummary();
+            };
+            Categories.Add(c);
+        }
+
+        LoadSchedule();
+        UpdateSummary();
+    }
+
+    protected override Task OnFirstShowAsync() => AnalyzeAsync();
+
+    public ObservableCollection<CleanupCategory> Categories { get; } = [];
+    public ICollectionView CategoriesView { get; }
+
+    public RelayCommand RescanCommand { get; }
+    public RelayCommand CleanCommand { get; }
+    public RelayCommand SelectDefaultCommand { get; }
+    public RelayCommand SelectAllCommand { get; }
+    public RelayCommand SelectNoneCommand { get; }
+    public RelayCommand SaveScheduleCommand { get; }
+    public RelayCommand UseSelectionForScheduleCommand { get; }
+
+    private bool _isScanning;
+    public bool IsScanning { get => _isScanning; private set { if (Set(ref _isScanning, value)) RelayCommand.Refresh(); } }
+
+    private string _subtitle = "";
+    public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
+
+    private string _summary = "";
+    public string Summary { get => _summary; private set => Set(ref _summary, value); }
+
+    private string _report = "";
+    public string Report { get => _report; private set => Set(ref _report, value); }
+
+    private long _totalBytes;
+    public string TotalText => Format.Bytes(_totalBytes);
+
+    private void UpdateSummary()
+    {
+        var sel = Categories.Where(c => c.IsSelected && c.IsAvailable).ToList();
+        var bytes = sel.Sum(c => c.SizeBytes);
+        Summary = sel.Count == 0
+            ? "Nenhuma categoria selecionada"
+            : sel.Count + (sel.Count == 1 ? " categoria selecionada" : " categorias selecionadas") + " • " + Format.Bytes(bytes)
+              + (sel.Any(c => c.SizeUnknown) ? " + WinSxS" : "");
+        _totalBytes = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
+        OnPropertyChanged(nameof(TotalText));
+        RelayCommand.Refresh();
+    }
+
+    private async Task AnalyzeAsync()
+    {
+        _analyzeCts?.Cancel();
+        _analyzeCts = new CancellationTokenSource();
+        var ct = _analyzeCts.Token;
+        IsScanning = true;
+        Subtitle = "Analisando o tamanho de cada categoria…";
+        foreach (var c in Categories) { c.Status = ""; c.Failed = false; }
+        try
+        {
+            await CleanupService.AnalyzeAsync(Categories, ct);
+            var total = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
+            Subtitle = "Até " + Format.Bytes(total) + " podem ser liberados. Marque as categorias e clique em Limpar. Arquivos em uso são pulados automaticamente.";
+        }
+        catch (OperationCanceledException) { Subtitle = "Análise cancelada."; }
+        catch (Exception ex) { Log.Error("Análise de limpeza falhou", ex); Subtitle = "Erro na análise: " + ex.Message; }
+        finally
+        {
+            if (_analyzeCts?.Token == ct) IsScanning = false;
+            UpdateSummary();
+        }
+    }
+
+    private async Task CleanSelectedAsync()
+    {
+        var selected = Categories.Where(c => c.IsSelected && c.IsAvailable).ToList();
+        if (selected.Count == 0 || IsBusy) return;
+
+        var bytes = selected.Sum(c => c.SizeBytes);
+        var warnings = selected.Where(c => c.Warning.Length > 0).Select(c => c.Warning).Distinct().ToList();
+        var msg = "Limpar " + selected.Count + (selected.Count == 1 ? " categoria" : " categorias") + " (" + Format.Bytes(bytes) + ")?\n\n" +
+                  string.Join("\n", selected.Select(c => "• " + c.Name + ": " + c.SizeText)) +
+                  (warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings) : "") +
+                  "\n\nOs arquivos são apagados definitivamente (não vão para a Lixeira).";
+        if (!ConfirmDialog.Show(Owner, "Liberar espaço", msg, "Limpar agora", danger: true)) return;
+
+        // navegadores abertos travam os arquivos de cache, cookies e histórico
+        var procs = selected.SelectMany(c => c.ProcessNames).Distinct().ToList();
+        var running = CleanupService.RunningProcesses(procs);
+        if (running.Count > 0)
+        {
+            var names = string.Join(", ", running.Select(CleanupService.BrowserDisplayName));
+            var close = ConfirmDialog.Show(Owner, "Navegadores abertos",
+                names + (running.Count == 1 ? " está aberto" : " estão abertos") + ". Enquanto estiverem abertos, parte do cache e dos dados de navegação não pode ser apagada.\n\n" +
+                "Fechar agora? Abas abertas costumam ser restauradas quando você abrir o navegador de novo.",
+                "Fechar e limpar", cancelText: "Limpar sem fechar");
+            if (close) await Task.Run(() => CleanupService.CloseProcesses(running));
+        }
+
+        await RunBusyAsync("Preparando a limpeza…", async ct =>
+        {
+            var r = await CleanupService.CleanAsync(selected, TextProgress(), ct);
+            Report = Format.Bytes(r.BytesFreed) + " liberados • " + r.FilesDeleted + " arquivos apagados" +
+                     (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + " em uso foram pulados (feche os programas e repita)" : "");
+            Status("Limpeza concluída: " + Report);
+            Log.Info("Limpeza concluída: " + Report);
+        });
+        UpdateSummary();
+    }
+
+    // ------------------------------------------------------------------------------------------------ agendamento
+
+    public IReadOnlyList<KeyValuePair<string, string>> Frequencies { get; } =
+    [
+        new("daily", "Todos os dias"),
+        new("weekly", "Toda semana"),
+        new("monthly", "Todo mês"),
+    ];
+
+    public IReadOnlyList<KeyValuePair<int, string>> WeekDays { get; } =
+        ScheduledCleanup.DayLabels.Select((d, i) => new KeyValuePair<int, string>(i, d)).ToList();
+
+    public IReadOnlyList<KeyValuePair<int, string>> MonthDays { get; } =
+        Enumerable.Range(1, 28).Select(d => new KeyValuePair<int, string>(d, "dia " + d)).ToList();
+
+    public IReadOnlyList<string> Times { get; } =
+        Enumerable.Range(0, 48).Select(i => TimeSpan.FromMinutes(i * 30).ToString(@"hh\:mm")).ToList();
+
+    private bool _scheduleEnabled;
+    public bool ScheduleEnabled { get => _scheduleEnabled; set { if (Set(ref _scheduleEnabled, value)) ScheduleDirty = true; } }
+
+    private KeyValuePair<string, string> _frequency;
+    public KeyValuePair<string, string> Frequency
+    {
+        get => _frequency;
+        set
+        {
+            if (!Set(ref _frequency, value)) return;
+            OnPropertyChanged(nameof(IsWeekly));
+            OnPropertyChanged(nameof(IsMonthly));
+            ScheduleDirty = true;
+        }
+    }
+    public bool IsWeekly => Frequency.Key == "weekly";
+    public bool IsMonthly => Frequency.Key == "monthly";
+
+    private KeyValuePair<int, string> _weekDay;
+    public KeyValuePair<int, string> WeekDay { get => _weekDay; set { if (Set(ref _weekDay, value)) ScheduleDirty = true; } }
+
+    private KeyValuePair<int, string> _monthDay;
+    public KeyValuePair<int, string> MonthDay { get => _monthDay; set { if (Set(ref _monthDay, value)) ScheduleDirty = true; } }
+
+    private string _time = "12:00";
+    public string Time { get => _time; set { if (Set(ref _time, value)) ScheduleDirty = true; } }
+
+    private List<string> _scheduleCategoryIds = [];
+    public List<string> ScheduleCategoryIds
+    {
+        get => _scheduleCategoryIds;
+        private set
+        {
+            _scheduleCategoryIds = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ScheduleCategoriesText));
+        }
+    }
+
+    public string ScheduleCategoriesText
+    {
+        get
+        {
+            var names = Categories.Where(c => ScheduleCategoryIds.Contains(c.Id)).Select(c => c.Name).ToList();
+            return names.Count == 0 ? "Nenhuma categoria escolhida. Marque as categorias na lista e clique em \"Usar a seleção atual\"." : string.Join(", ", names);
+        }
+    }
+
+    private bool _scheduleDirty;
+    public bool ScheduleDirty { get => _scheduleDirty; private set => Set(ref _scheduleDirty, value); }
+
+    private string _scheduleStatus = "";
+    public string ScheduleStatus { get => _scheduleStatus; private set => Set(ref _scheduleStatus, value); }
+
+    private void LoadSchedule()
+    {
+        var s = SettingsService.Current.Schedule;
+        _scheduleEnabled = s.Enabled;
+        _frequency = Frequencies.FirstOrDefault(f => f.Key == s.Frequency, Frequencies[1]);
+        _weekDay = WeekDays[Math.Clamp(s.Day, 0, 6)];
+        _monthDay = MonthDays[Math.Clamp(s.Day, 1, 28) - 1];
+        _time = Times.Contains(s.Time) ? s.Time : "12:00";
+        _scheduleCategoryIds = s.Categories.Count > 0
+            ? s.Categories.ToList()
+            : Categories.Where(c => c.DefaultSelected && c.Group != CleanupService.GroupPrivacy).Select(c => c.Id).ToList();
+        _scheduleDirty = false;
+        UpdateScheduleStatus();
+    }
+
+    private void UpdateScheduleStatus()
+    {
+        var s = SettingsService.Current.Schedule;
+        var exists = s.Enabled && ScheduledCleanup.TaskExists();
+        ScheduleStatus = !s.Enabled
+            ? "Desativada."
+            : (exists ? "Ativa: " + ScheduledCleanup.Describe(s) + "." : "Configurada, mas a tarefa do Windows não foi encontrada. Salve de novo para recriá-la.")
+              + (s.LastRun is { } lr ? "\nÚltima execução: " + lr.ToString("dd/MM/yyyy HH:mm") + " (" + s.LastResult + ")." : "\nAinda não executou.");
+    }
+
+    private void SaveSchedule()
+    {
+        var s = SettingsService.Current.Schedule;
+        if (ScheduleEnabled && ScheduleCategoryIds.Count == 0)
+        {
+            ConfirmDialog.Show(Owner, "Limpeza automática", "Escolha pelo menos uma categoria: marque na lista e clique em \"Usar a seleção atual\".", "OK", info: true);
+            return;
+        }
+        s.Enabled = ScheduleEnabled;
+        s.Frequency = Frequency.Key ?? "weekly";
+        s.Day = s.Frequency == "monthly" ? MonthDay.Key : WeekDay.Key;
+        s.Time = Time;
+        s.Categories = ScheduleCategoryIds.ToList();
+
+        var error = s.Enabled ? ScheduledCleanup.CreateTask(s) : ScheduledCleanup.DeleteTask();
+        if (error is not null)
+        {
+            ConfirmDialog.Show(Owner, "Não foi possível salvar o agendamento", error, "OK", info: true);
+            return;
+        }
+        SettingsService.Save();
+        ScheduleDirty = false;
+        UpdateScheduleStatus();
+        Status(s.Enabled ? "Limpeza automática agendada: " + ScheduledCleanup.Describe(s) + "." : "Limpeza automática desativada.");
+    }
+}

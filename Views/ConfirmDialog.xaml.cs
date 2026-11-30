@@ -13,7 +13,7 @@ public partial class ConfirmDialog : Window
     }
 
     /// <summary>Mostra um diálogo modal temático. Retorna true se o usuário confirmou.</summary>
-    public static bool Show(Window? owner, string title, string message, string confirmText, bool danger = false, bool info = false)
+    public static bool Show(Window? owner, string title, string message, string confirmText, bool danger = false, bool info = false, string? cancelText = null)
     {
         var dlg = new ConfirmDialog();
         if (owner is not null && owner.IsLoaded) dlg.Owner = owner;
@@ -22,6 +22,7 @@ public partial class ConfirmDialog : Window
         dlg.TitleText.Text = title;
         dlg.MessageText.Text = message;
         dlg.OkButton.Content = confirmText;
+        if (cancelText is not null) dlg.CancelButton.Content = cancelText;
 
         if (danger)
         {

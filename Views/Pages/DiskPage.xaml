@@ -1,0 +1,134 @@
+<UserControl x:Class="LiberaEspaco.Views.Pages.DiskPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="20,6,20,10">
+            <TextBlock Text="Analisador de disco" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding ScanInfo}" Style="{StaticResource PageSubtitle}"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="20,0,20,10">
+            <ComboBox Width="420" ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Label"/>
+            <Button Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" Margin="8,0,0,0" AutomationProperties.Name="Analisar unidade">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE773;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
+                    <TextBlock Text="Analisar" Foreground="White"/>
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding ChooseFolderCommand}" Margin="8,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8DA;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Analisar uma pasta…"/>
+                </StackPanel>
+            </Button>
+        </StackPanel>
+
+        <!-- Navegação -->
+        <Grid Grid.Row="2" Margin="20,0,20,8" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource IconButton}" Content="&#xE74A;" Command="{Binding UpCommand}" ToolTip="Pasta acima" FontSize="14" Margin="0,0,6,0"/>
+                <ItemsControl ItemsSource="{Binding Breadcrumb}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource GhostButton}" Padding="6,3" MinHeight="26" Content="{Binding Name}" Foreground="{StaticResource TextBrush}"
+                                        Command="{Binding DataContext.BreadcrumbCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                <TextBlock Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="10" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <TextBlock Text="{Binding CurrentDetail}" Style="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+
+        <!-- Vazio -->
+        <Border Grid.Row="3" Margin="20,0,20,14" Style="{StaticResource Card}" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" FontSize="44" Foreground="{StaticResource Surface3Brush}"/>
+                <TextBlock Text="Descubra o que ocupa espaço" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="Escolha a unidade e clique em Analisar. As pastas maiores aparecem primeiro, com um mapa proporcional ao tamanho." Style="{StaticResource Dim}"
+                           HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None" MaxWidth="440" TextAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Lista + mapa -->
+        <Grid Grid.Row="3" Margin="20,0,20,14" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="5*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="6*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Card}">
+                <ListBox x:Name="List" ItemsSource="{Binding Children}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource CardItem}" Margin="8"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="List_MouseDoubleClick">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{StaticResource AccentHoverBrush}"/>
+                                <StackPanel Grid.Column="1" Margin="4,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip="{Binding FullPath}"/>
+                                    <Grid Margin="0,5,0,2" Height="5">
+                                        <Border Background="{StaticResource Surface3Brush}" CornerRadius="3"/>
+                                        <Border x:Name="BarHost" Background="Transparent"/>
+                                        <Border Background="{StaticResource AccentBrush}" CornerRadius="3" HorizontalAlignment="Left">
+                                            <Border.Width>
+                                                <MultiBinding Converter="{StaticResource PercentToWidth}">
+                                                    <Binding Path="PercentOfParent"/>
+                                                    <Binding ElementName="BarHost" Path="ActualWidth"/>
+                                                </MultiBinding>
+                                            </Border.Width>
+                                        </Border>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" FontSize="11"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" MinWidth="76">
+                                    <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock Text="{Binding PercentText}" Style="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE8DA;" ToolTip="Abrir no Explorer"
+                                            Command="{Binding DataContext.ShowInExplorerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Mover para a Lixeira"
+                                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <c:TreemapControl ItemsSource="{Binding Children}" SelectedNode="{Binding Selected}" OpenCommand="{Binding OpenNodeCommand}"/>
+                    <TextBlock Grid.Row="1" Text="Clique para selecionar • duplo clique abre a pasta • cores: pastas em tons variados, arquivos pela categoria (vídeo, imagem, compactado…)"
+                               Style="{StaticResource Dim}" FontSize="11" Margin="4,8,4,0" TextWrapping="Wrap" TextTrimming="None"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <c:BusyOverlay Grid.RowSpan="4"/>
+    </Grid>
+</UserControl>

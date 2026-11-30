@@ -2,9 +2,9 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:LiberaEspaco.ViewModels"
-        xmlns:m="clr-namespace:LiberaEspaco.Models"
+        xmlns:pages="clr-namespace:LiberaEspaco.Views.Pages"
         Title="LiberaEspaço"
-        Width="1280" Height="800" MinWidth="980" MinHeight="620"
+        Width="1400" Height="860" MinWidth="1120" MinHeight="660"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
@@ -26,152 +26,28 @@
     </Window.Style>
 
     <Window.DataContext>
-        <vm:MainViewModel/>
+        <vm:ShellViewModel/>
     </Window.DataContext>
-
-    <Window.Resources>
-        <!-- Linha da lista de aplicativos -->
-        <DataTemplate x:Key="AppRow" DataType="{x:Type m:InstalledApp}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="44"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="130"/>
-                    <ColumnDefinition Width="90"/>
-                    <ColumnDefinition Width="96"/>
-                </Grid.ColumnDefinitions>
-
-                <Grid Width="34" Height="34" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Border CornerRadius="8" Background="{StaticResource Surface3Brush}"
-                            Visibility="{Binding Icon, Converter={StaticResource NullToVis}, ConverterParameter=Inverse}">
-                        <TextBlock Text="{Binding Initial}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextDimBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <Image Source="{Binding Icon}" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
-                           Visibility="{Binding Icon, Converter={StaticResource NullToVis}}"/>
-                </Grid>
-
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,8,0">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
-                        <TextBlock Text="{Binding PublisherText}" Style="{StaticResource Dim}" FontSize="12"/>
-                        <Border Background="#1D3550" Padding="6,1" CornerRadius="5" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Kind}" Value="StoreApp">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <TextBlock Text="Store" FontSize="10" FontWeight="SemiBold" Foreground="#6FA8FF"/>
-                        </Border>
-                        <Border Background="{StaticResource DangerSoftBrush}" Padding="6,1" CornerRadius="5" Margin="8,0,0,0" VerticalAlignment="Center"
-                                Visibility="{Binding IsBroken, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Desinstalador quebrado" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}"/>
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
-
-                <TextBlock Grid.Column="2" Text="{Binding VersionText}" Style="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12"/>
-                <TextBlock Grid.Column="3" Text="{Binding SizeText}" Style="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12" HorizontalAlignment="Right" Margin="0,0,10,0"/>
-                <TextBlock Grid.Column="4" Text="{Binding DateText}" Style="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12" HorizontalAlignment="Right" Margin="0,0,6,0"/>
-            </Grid>
-        </DataTemplate>
-
-        <!-- Linha de resquício -->
-        <DataTemplate x:Key="LeftoverRow" DataType="{x:Type m:LeftoverItem}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="30"/>
-                    <ColumnDefinition Width="30"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="64"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center">
-                    <CheckBox.Style>
-                        <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Status}" Value="Removido">
-                                    <Setter Property="IsEnabled" Value="False"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </CheckBox.Style>
-                </CheckBox>
-                <TextBlock Grid.Column="1" Style="{StaticResource Icon}" Text="{Binding Kind, Converter={StaticResource KindToGlyph}}"
-                           Foreground="{StaticResource TextDimBrush}" FontSize="15"/>
-
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0,10,0">
-                    <TextBlock Text="{Binding Display}" FontSize="12.5" ToolTip="{Binding Display}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Status}" Value="Removido">
-                                        <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                        <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                        <TextBlock Text="{Binding KindText}" Style="{StaticResource Dim}" FontSize="11"/>
-                        <TextBlock Text=" • " Style="{StaticResource Dim}" FontSize="11"/>
-                        <TextBlock Text="{Binding Reason}" Style="{StaticResource Dim}" FontSize="11" ToolTip="{Binding Reason}"/>
-                        <TextBlock Text="{Binding Status}" FontSize="11" Margin="8,0,0,0" FontWeight="SemiBold"
-                                   Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                    <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Failed}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                </StackPanel>
-
-                <Border Grid.Column="3" Style="{StaticResource Badge}" Background="#1A1F2A" BorderThickness="1"
-                        BorderBrush="{Binding Confidence, Converter={StaticResource ConfToBrush}}" Margin="0,0,8,0">
-                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding Confidence, Converter={StaticResource ConfToText}}"
-                               Foreground="{Binding Confidence, Converter={StaticResource ConfToBrush}}"/>
-                </Border>
-                <TextBlock Grid.Column="4" Text="{Binding SizeText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="Pesquisar este item no Google"
-                            Command="{Binding DataContext.GoogleLeftoverCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                    <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="Abrir local (Explorer / Regedit)"
-                            Command="{Binding DataContext.OpenLeftoverCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-    </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="44"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="30"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="228"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
         <!-- ================================================================ Barra de título -->
-        <Grid Grid.Row="0" Background="{StaticResource BgBrush}">
-            <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
+        <Grid Grid.ColumnSpan="2" Background="{StaticResource BgBrush}">
+            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                 <Border Width="26" Height="26" CornerRadius="8" Background="{StaticResource HeaderGradient}">
                     <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" FontSize="13"/>
                 </Border>
                 <TextBlock Text="LiberaEspaço" FontWeight="SemiBold" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock Text="desinstala programas, remove resquícios e limpa caches" Style="{StaticResource Dim}" FontSize="12" Margin="10,1,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="desinstala, limpa e otimiza o Windows" Style="{StaticResource Dim}" FontSize="12" Margin="10,1,0,0" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button Style="{StaticResource WindowButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar"/>
@@ -180,503 +56,66 @@
             </StackPanel>
         </Grid>
 
-        <!-- ================================================================ Barra de ferramentas -->
-        <Grid Grid.Row="1" Margin="16,6,16,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="270"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- ================================================================ Menu lateral -->
+        <Border Grid.Row="1" Margin="12,0,0,10" Style="{StaticResource Card}">
+            <DockPanel Margin="8,6,8,10">
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource InsetCard}" Padding="12,10" Margin="0,10,0,0"
+                        Visibility="{Binding IsElevated, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                    <StackPanel>
+                        <TextBlock Text="Sem administrador" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource WarnBrush}"/>
+                        <TextBlock Text="Componentes do Windows, serviços e chaves do sistema ficam indisponíveis." Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" TextTrimming="None" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="DESINSTALAR" Style="{StaticResource NavSection}" Margin="12,6,0,6"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE71D;" Content="Programas" AutomationProperties.Name="Programas"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=programas, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="programas"/>
 
-            <Grid>
-                <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,7,30,7"/>
-                <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
-                <TextBlock Text="Pesquisar aplicativos…" Style="{StaticResource Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False"
-                           Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}, ConverterParameter=Inverse}"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE894;" HorizontalAlignment="Right" Margin="0,0,2,0" Command="{Binding ClearSearchCommand}"
-                        Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}}" ToolTip="Limpar"/>
-            </Grid>
+                    <TextBlock Text="LIMPAR" Style="{StaticResource NavSection}"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xEA99;" Content="Liberar espaço" AutomationProperties.Name="Liberar espaço"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=limpeza, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="limpeza"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xEDA2;" Content="Analisador de disco" AutomationProperties.Name="Analisador de disco"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=disco, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="disco"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE8B7;" Content="Arquivos grandes" AutomationProperties.Name="Arquivos grandes"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=grandes, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="grandes"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE8C8;" Content="Duplicados" AutomationProperties.Name="Duplicados"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=duplicados, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="duplicados"/>
 
-            <Border Grid.Column="1" Margin="12,0,0,0" Background="{StaticResource SurfaceBrush}" CornerRadius="10" Padding="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                <StackPanel Orientation="Horizontal">
-                    <ToggleButton Style="{StaticResource ChipToggle}" Content="Todos" IsChecked="{Binding FilterAll}"/>
-                    <ToggleButton Style="{StaticResource ChipToggle}" Content="Programas" IsChecked="{Binding FilterPrograms}"/>
-                    <ToggleButton Style="{StaticResource ChipToggle}" Content="Microsoft Store" IsChecked="{Binding FilterStore}"/>
-                    <ToggleButton Style="{StaticResource ChipToggle}" Content="Com problemas" IsChecked="{Binding FilterBroken}" ToolTip="Entradas cujo desinstalador ou pasta de instalação não existe mais"/>
+                    <TextBlock Text="OTIMIZAR" Style="{StaticResource NavSection}"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE7E8;" Content="Inicialização" AutomationProperties.Name="Inicialização"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=inicializacao, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="inicializacao"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE895;" Content="Atualizações" AutomationProperties.Name="Atualizações"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=atualizacoes, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="atualizacoes"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xEA86;" Content="Menu e extensões" AutomationProperties.Name="Menu e extensões"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=contexto, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="contexto"/>
+
+                    <TextBlock Text="SEGURANÇA" Style="{StaticResource NavSection}"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE81C;" Content="Backups" AutomationProperties.Name="Backups"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=backups, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="backups"/>
                 </StackPanel>
-            </Border>
+            </DockPanel>
+        </Border>
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal">
-                <ComboBox Width="160" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}" DisplayMemberPath="Value" Margin="0,0,8,0" ToolTip="Ordenar por"/>
-                <Button Style="{StaticResource AccentButton}" Command="{Binding OpenCleanupCommand}" AutomationProperties.Name="Liberar espaço" Margin="0,0,8,0"
-                        ToolTip="Limpa arquivos temporários, caches de navegadores e aplicativos, relatórios de erro, miniaturas e mais">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xEA99;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
-                        <TextBlock Text="Liberar espaço" Foreground="White"/>
-                    </StackPanel>
-                </Button>
-                <Button Command="{Binding RestorePointCommand}" ToolTip="Cria um ponto de restauração do sistema antes de mexer no registro" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Restauração"/>
-                    </StackPanel>
-                </Button>
-                <Button Command="{Binding RefreshCommand}" ToolTip="Recarregar a lista">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Atualizar"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-
-        <!-- ================================================================ Conteúdo -->
-        <Grid Grid.Row="2" Margin="16,0,16,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="400"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Lista -->
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="14" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid Margin="22,12,22,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="44"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="130"/>
-                            <ColumnDefinition Width="90"/>
-                            <ColumnDefinition Width="96"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="1" Text="{Binding CountText}" Style="{StaticResource Label}" Margin="4,0,0,0"/>
-                        <TextBlock Grid.Column="2" Text="VERSÃO" Style="{StaticResource Label}" Margin="0"/>
-                        <TextBlock Grid.Column="3" Text="TAMANHO" Style="{StaticResource Label}" Margin="0,0,10,0" HorizontalAlignment="Right"/>
-                        <TextBlock Grid.Column="4" Text="INSTALADO" Style="{StaticResource Label}" Margin="0,0,6,0" HorizontalAlignment="Right"/>
-                    </Grid>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding AppsView}" SelectedItem="{Binding SelectedApp}" ItemTemplate="{StaticResource AppRow}"
-                             ItemContainerStyle="{StaticResource CardItem}" Margin="10,0,10,10" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="AppList_MouseDoubleClick">
-                        <ListBox.ContextMenu>
-                            <ContextMenu Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource BorderBrush}" Foreground="{StaticResource TextBrush}">
-                                <MenuItem Header="Desinstalar" Command="{Binding UninstallCommand}"/>
-                                <MenuItem Header="Apenas varrer resquícios" Command="{Binding ScanOnlyCommand}"/>
-                                <MenuItem Header="Remover à força (sem desinstalador)" Command="{Binding ForceRemoveCommand}"/>
-                                <Separator/>
-                                <MenuItem Header="Pesquisar no Google" Command="{Binding GoogleCommand}"/>
-                                <MenuItem Header="Abrir pasta de instalação" Command="{Binding OpenFolderCommand}"/>
-                                <MenuItem Header="Abrir chave no Editor do Registro" Command="{Binding OpenRegistryCommand}"/>
-                            </ContextMenu>
-                        </ListBox.ContextMenu>
-                    </ListBox>
-                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
-                        <Ellipse Style="{StaticResource Spinner}"/>
-                        <TextBlock Text="Lendo os programas instalados…" Style="{StaticResource Dim}" Margin="0,14,0,0" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- Detalhes -->
-            <Border Grid.Column="1" Margin="12,0,0,0" Background="{StaticResource SurfaceBrush}" CornerRadius="14" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                <Grid>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                        <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource Surface3Brush}"/>
-                        <TextBlock Text="Selecione um aplicativo" Style="{StaticResource Dim}" Margin="0,12,0,0" HorizontalAlignment="Center" FontSize="14"/>
-                        <TextBlock Text="Os detalhes e as ações aparecem aqui." Style="{StaticResource Dim}" HorizontalAlignment="Center" FontSize="12" Opacity="0.7"/>
-                    </StackPanel>
-
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,18,20,18" DataContext="{Binding SelectedApp}"
-                                  Visibility="{Binding DataContext.HasSelection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Grid Width="56" Height="56">
-                                    <Border CornerRadius="14" Background="{StaticResource Surface3Brush}" Visibility="{Binding Icon, Converter={StaticResource NullToVis}, ConverterParameter=Inverse}">
-                                        <TextBlock Text="{Binding Initial}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <Image Source="{Binding Icon}" Width="52" Height="52" RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding Icon, Converter={StaticResource NullToVis}}"/>
-                                </Grid>
-                                <StackPanel Margin="14,2,0,0" VerticalAlignment="Center" Width="270">
-                                    <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="None"/>
-                                    <TextBlock Text="{Binding PublisherText}" Style="{StaticResource Dim}" Margin="0,2,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-
-                            <WrapPanel Margin="0,14,0,0">
-                                <Border Style="{StaticResource Badge}" Margin="0,0,6,6"><TextBlock Style="{StaticResource BadgeText}" Text="{Binding KindText}"/></Border>
-                                <Border Style="{StaticResource Badge}" Margin="0,0,6,6"><TextBlock Style="{StaticResource BadgeText}" Text="{Binding ScopeText}"/></Border>
-                                <Border Style="{StaticResource Badge}" Margin="0,0,6,6" Background="{StaticResource DangerSoftBrush}" Visibility="{Binding IsBroken, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="Desinstalador quebrado" Foreground="{StaticResource DangerBrush}"/>
-                                </Border>
-                                <Border Style="{StaticResource Badge}" Margin="0,0,6,6" Background="#1D3550" Visibility="{Binding IsWindowsInstaller, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="Windows Installer (MSI)" Foreground="#6FA8FF"/>
-                                </Border>
-                            </WrapPanel>
-
-                            <Grid Margin="0,6,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Text="VERSÃO" Style="{StaticResource Label}"/>
-                                    <TextBlock Text="{Binding VersionText}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="TAMANHO" Style="{StaticResource Label}"/>
-                                    <TextBlock Text="{Binding SizeText}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="INSTALADO EM" Style="{StaticResource Label}"/>
-                                    <TextBlock Text="{Binding DateText}"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <TextBlock Text="PASTA DE INSTALAÇÃO" Style="{StaticResource Label}"/>
-                            <TextBlock Text="{Binding InstallLocation, TargetNullValue=—}" TextWrapping="Wrap" TextTrimming="None" FontSize="12" Foreground="{StaticResource TextDimBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding InstallLocation}" Value="">
-                                                <Setter Property="Text" Value="(não informada pelo programa)"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-
-                            <TextBlock Text="COMANDO DE DESINSTALAÇÃO" Style="{StaticResource Label}"/>
-                            <TextBox Style="{StaticResource ReadOnlyBox}" Text="{Binding DataContext.SelectedCommandText, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}" MaxHeight="90" VerticalScrollBarVisibility="Auto"/>
-
-                            <TextBlock Text="CHAVE DE REGISTRO" Style="{StaticResource Label}" Visibility="{Binding RegistryKey, Converter={StaticResource EmptyToVis}}"/>
-                            <TextBlock Text="{Binding RegistryKey}" TextWrapping="Wrap" TextTrimming="None" FontSize="11.5" Foreground="{StaticResource TextDimBrush}" Visibility="{Binding RegistryKey, Converter={StaticResource EmptyToVis}}"/>
-
-                            <TextBlock Text="PACOTE" Style="{StaticResource Label}" Visibility="{Binding PackageFullName, Converter={StaticResource EmptyToVis}}"/>
-                            <TextBlock Text="{Binding PackageFullName}" TextWrapping="Wrap" TextTrimming="None" FontSize="11.5" Foreground="{StaticResource TextDimBrush}" Visibility="{Binding PackageFullName, Converter={StaticResource EmptyToVis}}"/>
-
-                            <!-- Ações -->
-                            <TextBlock Text="OPÇÕES" Style="{StaticResource Label}" Margin="0,18,0,8"/>
-                            <StackPanel Orientation="Horizontal">
-                                <ToggleButton Style="{StaticResource SwitchToggle}" Content="Silencioso" Margin="0,0,22,0"
-                                              IsChecked="{Binding DataContext.QuietMode, RelativeSource={RelativeSource AncestorType=Window}}"
-                                              ToolTip="Tenta executar o desinstalador sem janelas nem perguntas (MSI /qn, Inno Setup /VERYSILENT, NSIS /S)"/>
-                                <ToggleButton Style="{StaticResource DangerSwitchToggle}" Content="Modo forçado"
-                                              IsChecked="{Binding DataContext.ForceMode, RelativeSource={RelativeSource AncestorType=Window}}"
-                                              ToolTip="Ao remover resquícios: finaliza processos em uso, toma posse de arquivos e chaves protegidas e agenda para a reinicialização o que não puder ser apagado agora"/>
-                            </StackPanel>
-                            <Button Style="{StaticResource AccentButton}" Margin="0,16,0,0" MinHeight="40" AutomationProperties.Name="Desinstalar e varrer resquícios"
-                                    Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Desinstalar e varrer resquícios" Foreground="White"/>
-                                </StackPanel>
-                            </Button>
-                            <Grid Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="8"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button Command="{Binding DataContext.ScanOnlyCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="Procura resquícios sem executar o desinstalador" AutomationProperties.Name="Só varrer">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE773;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Só varrer"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Column="2" Style="{StaticResource DangerButton}" AutomationProperties.Name="Remover à força" Command="{Binding DataContext.ForceRemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        ToolTip="Ignora o desinstalador: finaliza processos e apaga diretamente arquivos e registros (para entradas quebradas)">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Remover à força" Foreground="White"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-
-                            <TextBlock Text="PESQUISAR E INSPECIONAR" Style="{StaticResource Label}" Margin="0,18,0,4"/>
-                            <Button Command="{Binding DataContext.GoogleCommand, RelativeSource={RelativeSource AncestorType=Window}}" HorizontalContentAlignment="Left" Margin="0,0,0,6" ToolTip="Pesquisa o nome do programa e o fabricante no Google">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Pesquisar a fonte no Google"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Command="{Binding DataContext.GoogleWhatIsCommand, RelativeSource={RelativeSource AncestorType=Window}}" HorizontalContentAlignment="Left" Margin="0,0,0,6" ToolTip="Pesquisa se é seguro remover este programa">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE9CE;" Style="{StaticResource Icon}" Margin="0,0,10,0"/>
-                                    <TextBlock Text="O que é isso? É seguro remover?"/>
-                                </StackPanel>
-                            </Button>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="8"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Abrir pasta"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Grid.Column="2" Command="{Binding DataContext.OpenRegistryCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE8F1;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="Abrir no Regedit"/>
-                                    </StackPanel>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
+        <!-- ================================================================ Páginas (todas ficam carregadas: trocar de página não perde o estado) -->
+        <Grid Grid.Row="1" Grid.Column="1">
+            <pages:ProgramsPage DataContext="{Binding Programs}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=programas}"/>
+            <pages:CleanupPage DataContext="{Binding Cleanup}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=limpeza}"/>
+            <pages:DiskPage DataContext="{Binding Disk}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=disco}"/>
+            <pages:LargeFilesPage DataContext="{Binding LargeFiles}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=grandes}"/>
+            <pages:DuplicatesPage DataContext="{Binding Duplicates}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=duplicados}"/>
+            <pages:StartupPage DataContext="{Binding Startup}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=inicializacao}"/>
+            <pages:UpdatesPage DataContext="{Binding Updates}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=atualizacoes}"/>
+            <pages:ExtrasPage DataContext="{Binding Extras}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=contexto}"/>
+            <pages:BackupsPage DataContext="{Binding Backups}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=backups}"/>
         </Grid>
 
         <!-- ================================================================ Barra de status -->
-        <Grid Grid.Row="3" Margin="18,0,18,0">
-            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
+        <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="18,0,18,0">
+            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center" Margin="0,0,420,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Style="{StaticResource GhostButton}" Content="Backups do registro" Command="{Binding OpenBackupsCommand}" FontSize="11.5" Padding="8,2" MinHeight="22"/>
                 <Button Style="{StaticResource GhostButton}" Content="Abrir log" Command="{Binding OpenLogCommand}" FontSize="11.5" Padding="8,2" MinHeight="22"/>
                 <TextBlock Text="{Binding ElevationText}" Style="{StaticResource Dim}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" Opacity="0.7"/>
             </StackPanel>
-        </Grid>
-
-        <!-- ================================================================ Overlay: resultados da varredura -->
-        <Grid Grid.RowSpan="4" Background="{StaticResource OverlayBrush}" Visibility="{Binding IsResultsOpen, Converter={StaticResource BoolToVis}}">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Margin="60,56,60,48">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.6" Color="Black"/>
-                </Border.Effect>
-                <Grid Margin="24,20,24,18">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid>
-                        <StackPanel>
-                            <TextBlock Text="{Binding ResultsTitle}" FontSize="19" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding ResultsSubtitle}" Style="{StaticResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>
-                        </StackPanel>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CloseResultsCommand}" ToolTip="Fechar" FontSize="12"/>
-                    </Grid>
-
-                    <Grid Grid.Row="1" Margin="0,14,0,8">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Style="{StaticResource Badge}" Margin="0,0,6,0" Background="#2B1A22">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding HighCount}" Foreground="{StaticResource HighBrush}"/>
-                                    <TextBlock Style="{StaticResource BadgeText}" Text=" confiança alta" Foreground="{StaticResource HighBrush}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Badge}" Margin="0,0,6,0" Background="#2E2616">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding MediumCount}" Foreground="{StaticResource MediumBrush}"/>
-                                    <TextBlock Style="{StaticResource BadgeText}" Text=" média" Foreground="{StaticResource MediumBrush}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Badge}" Margin="0,0,14,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding LowCount}"/>
-                                    <TextBlock Style="{StaticResource BadgeText}" Text=" baixa (desmarcados)"/>
-                                </StackPanel>
-                            </Border>
-                            <Button Style="{StaticResource GhostButton}" Content="Marcar alta + média" Command="{Binding SelectSafeCommand}"/>
-                            <Button Style="{StaticResource GhostButton}" Content="Marcar tudo" Command="{Binding SelectAllCommand}"/>
-                            <Button Style="{StaticResource GhostButton}" Content="Desmarcar tudo" Command="{Binding SelectNoneCommand}"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <ToggleButton Style="{StaticResource DangerSwitchToggle}" IsChecked="{Binding ForceMode}" Content="Modo forçado" AutomationProperties.Name="Modo forçado (resultados)" ToolTip="Finaliza processos, toma posse e agenda exclusão na reinicialização quando necessário"/>
-                            <Button Style="{StaticResource GhostButton}" Command="{Binding RescanCommand}" Margin="12,0,0,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource TextDimBrush}"/>
-                                    <TextBlock Text="Varrer novamente" Foreground="{StaticResource TextDimBrush}"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <Border Grid.Row="2" Background="#10151D" CornerRadius="12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                        <Grid>
-                            <ListBox ItemsSource="{Binding Leftovers}" ItemTemplate="{StaticResource LeftoverRow}" ItemContainerStyle="{StaticResource CardItem}" Margin="6"
-                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Leftovers.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
-                                <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource OkBrush}"/>
-                                <TextBlock Text="Nenhum resquício encontrado" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"/>
-                                <TextBlock Text="Pastas, arquivos, registro, serviços e tarefas foram verificados." Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <Grid Grid.Row="3" Margin="0,14,0,0">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding ResultsSummary}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding RemovalReport}" Style="{StaticResource Dim}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" MaxWidth="700" HorizontalAlignment="Left"
-                                       Visibility="{Binding RemovalReport, Converter={StaticResource EmptyToVis}}"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Content="Fechar" Command="{Binding CloseResultsCommand}" MinWidth="110"/>
-                            <Button Style="{StaticResource DangerButton}" Command="{Binding RemoveSelectedCommand}" Margin="10,0,0,0" MinWidth="200" MinHeight="40" AutomationProperties.Name="Remover selecionados">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Remover selecionados" Foreground="White"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Border>
-        </Grid>
-
-        <!-- ================================================================ Overlay: liberar espaço -->
-        <Grid Grid.RowSpan="4" Background="{StaticResource OverlayBrush}" Visibility="{Binding IsCleanupOpen, Converter={StaticResource BoolToVis}}">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Margin="120,56,120,48" MaxWidth="1100">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.6" Color="Black"/>
-                </Border.Effect>
-                <Grid Margin="24,20,24,18">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid>
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="40" Height="40" CornerRadius="12" Background="{StaticResource HeaderGradient}" VerticalAlignment="Top">
-                                <TextBlock Text="&#xEA99;" Style="{StaticResource Icon}" Foreground="White" FontSize="18"/>
-                            </Border>
-                            <StackPanel Margin="14,0,0,0" MaxWidth="820">
-                                <TextBlock Text="Liberar espaço" FontSize="19" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding CleanupSubtitle}" Style="{StaticResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <Button Style="{StaticResource IconButton}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CloseCleanupCommand}" ToolTip="Fechar" FontSize="12"/>
-                    </Grid>
-
-                    <Grid Grid.Row="1" Margin="0,14,0,8">
-                        <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource GhostButton}" Content="Seleção recomendada" Command="{Binding CleanupSelectDefaultCommand}"/>
-                            <Button Style="{StaticResource GhostButton}" Content="Marcar tudo" Command="{Binding CleanupSelectAllCommand}"/>
-                            <Button Style="{StaticResource GhostButton}" Content="Desmarcar tudo" Command="{Binding CleanupSelectNoneCommand}"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Ellipse Style="{StaticResource Spinner}" Width="16" Height="16" StrokeThickness="2.5" Margin="0,0,8,0" Visibility="{Binding IsCleanupScanning, Converter={StaticResource BoolToVis}}"/>
-                            <Button Style="{StaticResource GhostButton}" Command="{Binding CleanupRescanCommand}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource TextDimBrush}"/>
-                                    <TextBlock Text="Analisar novamente" Foreground="{StaticResource TextDimBrush}"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-
-                    <Border Grid.Row="2" Background="#10151D" CornerRadius="12" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
-                        <ListBox ItemsSource="{Binding CleanupCategories}" ItemContainerStyle="{StaticResource CardItem}" Margin="6" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.Style>
-                                            <Style TargetType="Grid">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsAvailable}" Value="False">
-                                                        <Setter Property="Opacity" Value="0.45"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Grid.Style>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="30"/>
-                                            <ColumnDefinition Width="34"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsAvailable}" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="1" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0,12,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
-                                                <Border Style="{StaticResource Badge}" Background="{StaticResource DangerSoftBrush}" Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                                                    <TextBlock Style="{StaticResource BadgeText}" Text="requer administrador" Foreground="{StaticResource DangerBrush}"/>
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0"/>
-                                            <TextBlock Text="{Binding Status}" FontSize="11.5" FontWeight="SemiBold" Margin="0,3,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                                        <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Failed}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="150" TextAlignment="Right"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-
-                    <Grid Grid.Row="3" Margin="0,14,0,0">
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{Binding CleanupSummary}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding CleanupReport}" Style="{StaticResource Dim}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" MaxWidth="650" HorizontalAlignment="Left"
-                                       Visibility="{Binding CleanupReport, Converter={StaticResource EmptyToVis}}"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Content="Fechar" Command="{Binding CloseCleanupCommand}" MinWidth="110"/>
-                            <Button Style="{StaticResource AccentButton}" Command="{Binding CleanSelectedCommand}" Margin="10,0,0,0" MinWidth="200" MinHeight="40" AutomationProperties.Name="Limpar selecionados">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xEA99;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                                    <TextBlock Text="Limpar selecionados" Foreground="White"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-            </Border>
-        </Grid>
-
-        <!-- ================================================================ Overlay: ocupado -->
-        <Grid Grid.RowSpan="4" Background="{StaticResource OverlayBrush}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                    HorizontalAlignment="Center" VerticalAlignment="Center" Width="520" Padding="28,26">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.6" Color="Black"/>
-                </Border.Effect>
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Style="{StaticResource Spinner}" Width="34" Height="34" StrokeThickness="3.5"/>
-                        <StackPanel Margin="18,0,0,0" VerticalAlignment="Center" Width="400">
-                            <TextBlock Text="{Binding BusyTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="None"/>
-                            <TextBlock Text="{Binding BusyText}" Style="{StaticResource Dim}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"/>
-                        </StackPanel>
-                    </StackPanel>
-                    <TextBlock Text="{Binding LastLog}" Style="{StaticResource Dim}" FontSize="11" Margin="0,16,0,0" Opacity="0.7" FontFamily="Cascadia Mono, Consolas"/>
-                    <Button Content="Cancelar" Command="{Binding CancelCommand}" HorizontalAlignment="Right" Margin="0,14,0,0" MinWidth="110"/>
-                </StackPanel>
-            </Border>
         </Grid>
     </Grid>
 </Window>

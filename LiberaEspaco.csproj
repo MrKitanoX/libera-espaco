@@ -11,9 +11,9 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>LiberaEspaco</AssemblyName>
     <RootNamespace>LiberaEspaco</RootNamespace>
-    <Version>1.0.0</Version>
-    <FileVersion>1.0.0.0</FileVersion>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.1.0</Version>
+    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <Company>LiberaEspaço</Company>
     <Copyright>© 2026 LiberaEspaço</Copyright>
     <Product>LiberaEspaço</Product>

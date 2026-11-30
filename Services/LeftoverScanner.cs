@@ -88,9 +88,129 @@ public sealed class LeftoverScanner
 
     // ------------------------------------------------------------------------------------------------
 
+    // ------------------------------------------------------------------------------------------------ outros programas instalados
+
+    private sealed record OtherProgram(string KeyPath, string KeyName, string DisplayName, string InstallDir, string UninstallString);
+
+    /// <summary>Entradas de desinstalação de OUTROS programas instalados: nunca são resquícios deste.</summary>
+    private readonly HashSet<string> _otherUninstallKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<OtherProgram> _otherPrograms = [];
+    /// <summary>Pastas de instalação de outros programas (existentes e específicas o bastante).</summary>
+    private readonly List<string> _otherInstallDirs = [];
+
+    private static readonly string[] UninstallRootsAll =
+    [
+        @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+        @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall",
+        @"HKEY_CURRENT_USER\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    ];
+
+    private void CollectOtherPrograms()
+    {
+        var myName = Norm(_app.Name);
+        foreach (var root in UninstallRootsAll)
+        {
+            using var k = RegistryPath.Open(root);
+            foreach (var child in RegistryPath.SafeSubKeyNames(k))
+            {
+                var full = root + "\\" + child;
+                if (full.Equals(_app.RegistryKey, StringComparison.OrdinalIgnoreCase)) continue;
+                using var ck = k!.OpenSubKey(child);
+                var dn = RegistryPath.ReadString(ck, "DisplayName").Trim();
+                if (dn.Length == 0 || Norm(dn) == myName) continue; // órfã ou duplicata do próprio programa
+                var dir = NormalizePath(RegistryPath.ReadString(ck, "InstallLocation"));
+                if (dir.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) dir = NormalizePath(Path.GetDirectoryName(dir) ?? "");
+                _otherUninstallKeys.Add(full);
+                _otherPrograms.Add(new OtherProgram(full, child, dn, dir, RegistryPath.ReadString(ck, "UninstallString")));
+                if (dir.Length > 0 && Depth(dir) >= 2 && !IsProtectedPath(dir) && Directory.Exists(dir)
+                    && !_otherInstallDirs.Contains(dir, StringComparer.OrdinalIgnoreCase))
+                    _otherInstallDirs.Add(dir);
+            }
+        }
+    }
+
+    /// <summary>Remove GUIDs que também identificam outros programas instalados (ex.: NVIDIA usa o mesmo GUID em todos os pacotes).</summary>
+    private void DropSharedGuids()
+    {
+        var shared = _guids.Where(g => g.Length >= 32 && _otherPrograms.Any(p =>
+            p.KeyName.Contains(g, StringComparison.OrdinalIgnoreCase) ||
+            p.UninstallString.Contains(g, StringComparison.OrdinalIgnoreCase) ||
+            p.InstallDir.Contains(g, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (shared.Count == 0) return;
+        var users = _otherPrograms.Where(p => shared.Any(g => p.KeyName.Contains(g, StringComparison.OrdinalIgnoreCase) || p.UninstallString.Contains(g, StringComparison.OrdinalIgnoreCase)))
+            .Select(p => p.DisplayName).Distinct().Take(6);
+        Log.Warn("Código de produto compartilhado com outros programas instalados (" + string.Join(", ", users) + "); não será usado como evidência.");
+        foreach (var g in shared)
+        {
+            _guids.Remove(g);
+            _guids.Remove(g.Trim('{', '}'));
+            _guids.Remove("{" + g.Trim('{', '}') + "}");
+        }
+    }
+
+    private HashSet<string>? _otherNames;
+
+    /// <summary>Nomes limpos (sem versão) dos outros programas instalados, sem os que coincidem com este.</summary>
+    private HashSet<string> OtherNames()
+    {
+        if (_otherNames is not null) return _otherNames;
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in _otherPrograms)
+        {
+            var clean = string.Join(" ", Norm(Regex.Replace(p.DisplayName, @"\([^)]*\)|\[[^\]]*\]", " "))
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => !VersionWord.IsMatch(w) && !IsBitness(w)));
+            if (clean.Length < 4 || _strong.Contains(clean) || _strong.Contains(clean.Replace(" ", ""))) continue;
+            set.Add(clean);
+            set.Add(clean.Replace(" ", ""));
+        }
+        return _otherNames = set;
+    }
+
+    private bool IsOtherProgramName(string n, string ns)
+    {
+        var others = OtherNames();
+        if (others.Contains(n) || others.Contains(ns)) return true;
+        // começa com o nome de outro programa ("zumbi app data", "zumbiapp_cache")
+        return others.Any(o => o.Length >= 6 && !o.Contains(' ') && ns.StartsWith(o, StringComparison.Ordinal)
+                               && !_strong.Any(s => s.Replace(" ", "").Length >= o.Length && ns.StartsWith(s.Replace(" ", ""), StringComparison.Ordinal)));
+    }
+
+    private bool IsInsideOwnHints(string path)
+        => _pathHints.Any(h => path.Equals(h, StringComparison.OrdinalIgnoreCase) || path.StartsWith(h + "\\", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Verdadeiro se o caminho é (ou contém, ou está dentro de) a pasta de outro programa instalado.</summary>
+    private bool BelongsToOtherProgram(string path, out string owner)
+    {
+        owner = "";
+        var p = path.TrimEnd('\\');
+        var pIsOurs = IsInsideOwnHints(p);
+        foreach (var d in _otherInstallDirs)
+        {
+            if (_pathHints.Any(h => h.Equals(d, StringComparison.OrdinalIgnoreCase))) continue; // a mesma pasta é registrada pelos dois
+            var inside = p.Equals(d, StringComparison.OrdinalIgnoreCase) || p.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase);
+            // apagar uma pasta que CONTÉM outro programa instalado o quebraria, mesmo que a pasta seja deste programa
+            var ancestor = d.StartsWith(p + "\\", StringComparison.OrdinalIgnoreCase);
+            if (!ancestor && !(inside && !pIsOurs)) continue;
+            owner = _otherPrograms.FirstOrDefault(o => o.InstallDir.Equals(d, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? d;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Verdadeiro se um comando/valor aponta para a pasta de outro programa e não para a deste.</summary>
+    private bool PointsToOtherProgram(string text)
+    {
+        if (string.IsNullOrEmpty(text) || ContainsPathHint(text, out _)) return false;
+        var t = text.ToLowerInvariant().Replace('/', '\\');
+        return _otherInstallDirs.Any(d => !IsInsideOwnHints(d) && t.Contains(d.ToLowerInvariant()));
+    }
+
     private List<LeftoverItem> Run()
     {
+        CollectOtherPrograms();
         BuildTokens();
+        DropSharedGuids();
         Log.Info("Tokens de busca para '" + _app.Name + "': fortes=[" + string.Join(", ", _strong) + "] médios=[" + string.Join(", ", _medium) + "] fracos=[" + string.Join(", ", _weak) + "] exes=[" + string.Join(", ", _exeNames) + "] caminhos=[" + string.Join(", ", _pathHints) + "]");
 
         Step("Verificando pastas de instalação…", AddInstallLocations);
@@ -357,6 +477,8 @@ public sealed class LeftoverScanner
         {
             if (n == s || ns == s.Replace(" ", "")) return (Confidence.High, "Nome idêntico ao do programa (\"" + s + "\")");
         }
+        // nome de OUTRO programa instalado ("Zumbi App" quando o alvo é "Zumbi Cast"): não é deste
+        if (IsOtherProgramName(n, ns)) return null;
         if (_exeNames.Contains(lower) || _exeNames.Contains(lower + ".exe"))
             return (Confidence.High, "Nome do executável do programa");
         if (_nameOnlyExes.Contains(lower) || _nameOnlyExes.Contains(lower + ".exe"))
@@ -400,6 +522,7 @@ public sealed class LeftoverScanner
     {
         exe = "";
         if (string.IsNullOrEmpty(text)) return false;
+        if (PointsToOtherProgram(text)) return false; // mesmo nome de exe, mas de outro programa instalado
         var t = text.ToLowerInvariant();
         foreach (var e in _exeNames)
         {
@@ -417,6 +540,12 @@ public sealed class LeftoverScanner
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         if (kind is LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut && IsProtectedPath(path)) return;
+        if (kind is LeftoverKind.Folder or LeftoverKind.File && BelongsToOtherProgram(path, out var owner))
+        {
+            Log.Info("Ignorado (pertence a outro programa instalado: " + owner + "): " + path);
+            return;
+        }
+        if (kind == LeftoverKind.RegistryKey && _otherUninstallKeys.Contains(path.TrimEnd('\\'))) return;
         var item = new LeftoverItem { Kind = kind, Path = path, ValueName = valueName, Confidence = conf, Reason = reason };
         if (_items.TryGetValue(item.Key, out var existing))
         {
@@ -605,12 +734,15 @@ public sealed class LeftoverScanner
             var ext = Path.GetExtension(file);
             if (!ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".url", StringComparison.OrdinalIgnoreCase)) continue;
 
+            string target = "";
+            if (shell is not null && ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
+            {
+                try { target = (string)shell.CreateShortcut(file).TargetPath ?? ""; } catch { }
+            }
+            if (PointsToOtherProgram(target)) continue; // atalho de outro programa instalado
+
             var m = MatchName(Path.GetFileNameWithoutExtension(file));
             if (m is not null) { Add(LeftoverKind.Shortcut, file, m.Value.Conf, m.Value.Reason); continue; }
-
-            if (shell is null || !ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase)) continue;
-            string target = "";
-            try { target = (string)shell.CreateShortcut(file).TargetPath ?? ""; } catch { }
             if (target.Length == 0) continue;
             if (ContainsPathHint(target, out _)) Add(LeftoverKind.Shortcut, file, Confidence.High, "Atalho aponta para a pasta do programa");
             else if (ContainsExeName(target, out var exe)) Add(LeftoverKind.Shortcut, file, Confidence.High, "Atalho aponta para " + exe);
@@ -673,6 +805,7 @@ public sealed class LeftoverScanner
                     Add(LeftoverKind.RegistryKey, full, Confidence.High, "Entrada do programa em Programas e Recursos");
                     continue;
                 }
+                if (_otherUninstallKeys.Contains(full)) continue; // outro programa instalado: nunca é resquício
                 using var ck = k!.OpenSubKey(child);
                 var dn = RegistryPath.ReadString(ck, "DisplayName");
                 if (dn.Length > 0 && Norm(dn) == Norm(_app.Name))
@@ -923,7 +1056,7 @@ public sealed class LeftoverScanner
             else
             {
                 var m = MatchName(display.Length > 0 ? display : svc) ?? MatchName(svc);
-                if (m is not null && m.Value.Conf != Confidence.Low && !image.Contains("svchost", StringComparison.OrdinalIgnoreCase))
+                if (m is not null && m.Value.Conf != Confidence.Low && !image.Contains("svchost", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(image))
                     Add(LeftoverKind.Service, svc, Confidence.Medium, "Serviço com nome do programa" + (display.Length > 0 ? " (" + display + ")" : ""));
             }
         }
@@ -953,7 +1086,7 @@ public sealed class LeftoverScanner
             else
             {
                 var m = MatchName(Path.GetFileName(file));
-                if (m is not null && m.Value.Conf != Confidence.Low && !rel.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase))
+                if (m is not null && m.Value.Conf != Confidence.Low && !rel.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(content))
                     Add(LeftoverKind.ScheduledTask, rel, Confidence.Medium, "Tarefa com o nome do programa");
             }
         }
@@ -985,7 +1118,7 @@ public sealed class LeftoverScanner
             {
                 var leaf = taskName[(taskName.LastIndexOf('\\') + 1)..];
                 var m = MatchName(leaf);
-                if (m is not null && m.Value.Conf != Confidence.Low && !taskName.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase))
+                if (m is not null && m.Value.Conf != Confidence.Low && !taskName.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(taskToRun))
                     Add(LeftoverKind.ScheduledTask, taskName, Confidence.Medium, "Tarefa com o nome do programa");
             }
         }

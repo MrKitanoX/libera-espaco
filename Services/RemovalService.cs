@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using LiberaEspaco.Models;
 using LiberaEspaco.Native;
 using Microsoft.Win32;
@@ -10,12 +9,23 @@ public sealed class RemovalSummary
     public int Removed { get; set; }
     public int Scheduled { get; set; }
     public int Failed { get; set; }
+    public int Recycled { get; set; }
     public long BytesFreed { get; set; }
     public string BackupFolder { get; set; } = "";
     public bool RebootRecommended => Scheduled > 0;
 }
 
-/// <summary>Remove os resquícios selecionados. Com "force" finaliza processos, toma posse e agenda exclusão na reinicialização.</summary>
+internal readonly record struct Outcome(bool Ok, bool Scheduled, string Error, bool Recycled = false)
+{
+    public static Outcome Done => new(true, false, "");
+    public static Outcome Fail(string e) => new(false, false, e);
+}
+
+/// <summary>
+/// Remove os resquícios selecionados. Tudo que é removido fica registrado no manifesto da sessão de backup:
+/// chaves e serviços em .reg, tarefas em .xml, arquivos e pastas na Lixeira sempre que possível.
+/// Com "force" finaliza processos, toma posse e agenda a exclusão na reinicialização.
+/// </summary>
 public static class RemovalService
 {
     public static Task<RemovalSummary> RemoveAsync(IReadOnlyList<LeftoverItem> items, bool force, string appName,
@@ -28,6 +38,7 @@ public static class RemovalService
         var safeName = string.Concat(appName.Where(c => !Path.GetInvalidFileNameChars().Contains(c))).Trim();
         if (safeName.Length == 0) safeName = "programa";
         summary.BackupFolder = Path.Combine(Log.BackupDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss") + " " + safeName);
+        var session = new BackupSession(summary.BackupFolder, appName);
 
         if (force) Privileges.EnableAllForRemoval();
 
@@ -44,46 +55,60 @@ public static class RemovalService
             _ => 9
         };
 
-        foreach (var item in items.OrderBy(i => Order(i.Kind)).ThenByDescending(i => i.Path.Length))
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            progress?.Report("Removendo " + item.KindText.ToLowerInvariant() + ": " + item.Display);
-            try
+            foreach (var item in items.OrderBy(i => Order(i.Kind)).ThenByDescending(i => i.Path.Length))
             {
-                (bool Ok, bool Scheduled, string Error) outcome = item.Kind switch
+                ct.ThrowIfCancellationRequested();
+                progress?.Report("Removendo " + item.KindText.ToLowerInvariant() + ": " + item.Display);
+                try
                 {
-                    LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut => DeletePath(item, force),
-                    LeftoverKind.RegistryKey => DeleteRegistryKey(item, force, summary.BackupFolder),
-                    LeftoverKind.RegistryValue => DeleteRegistryValue(item, force, summary.BackupFolder),
-                    LeftoverKind.Service => DeleteService(item, force),
-                    LeftoverKind.ScheduledTask => DeleteTask(item),
-                    LeftoverKind.PathEntry => RemovePathEntry(item, summary.BackupFolder),
-                    _ => (false, false, "tipo não suportado")
-                };
+                    var outcome = item.Kind switch
+                    {
+                        LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut => DeletePath(item, force, session),
+                        LeftoverKind.RegistryKey => DeleteRegistryKey(item, force, session, appName),
+                        LeftoverKind.RegistryValue => DeleteRegistryValue(item, force, session),
+                        LeftoverKind.Service => DeleteService(item, force, session),
+                        LeftoverKind.ScheduledTask => DeleteTask(item, session),
+                        LeftoverKind.PathEntry => RemovePathEntry(item, session),
+                        _ => Outcome.Fail("tipo não suportado")
+                    };
 
-                if (outcome.Ok)
-                {
-                    item.Status = outcome.Scheduled ? "Agendado para a reinicialização" : "Removido";
-                    item.Failed = false;
-                    if (outcome.Scheduled) summary.Scheduled++; else { summary.Removed++; summary.BytesFreed += item.SizeBytes; }
-                    Log.Info((outcome.Scheduled ? "Agendado: " : "Removido: ") + item.KindText + " " + item.Display);
+                    if (outcome.Ok)
+                    {
+                        item.Status = outcome.Scheduled ? "Agendado para a reinicialização" : outcome.Recycled ? "Movido para a Lixeira" : "Removido";
+                        item.Failed = false;
+                        if (outcome.Scheduled) summary.Scheduled++;
+                        else
+                        {
+                            summary.Removed++;
+                            summary.BytesFreed += item.SizeBytes;
+                            if (outcome.Recycled) summary.Recycled++;
+                        }
+                        Log.Info((outcome.Scheduled ? "Agendado: " : outcome.Recycled ? "Lixeira: " : "Removido: ") + item.KindText + " " + item.Display);
+                    }
+                    else
+                    {
+                        item.Status = "Falhou: " + outcome.Error;
+                        item.Failed = true;
+                        summary.Failed++;
+                        Log.Warn("Falha ao remover " + item.KindText + " " + item.Display + ": " + outcome.Error);
+                    }
                 }
-                else
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
                 {
-                    item.Status = "Falhou: " + outcome.Error;
+                    item.Status = "Falhou: " + ex.Message;
                     item.Failed = true;
                     summary.Failed++;
-                    Log.Warn("Falha ao remover " + item.KindText + " " + item.Display + ": " + outcome.Error);
+                    Log.Error("Erro ao remover " + item.Display, ex);
                 }
             }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                item.Status = "Falhou: " + ex.Message;
-                item.Failed = true;
-                summary.Failed++;
-                Log.Error("Erro ao remover " + item.Display, ex);
-            }
+        }
+        finally
+        {
+            // mesmo cancelada, a sessão precisa registrar o que já foi removido
+            session.Save();
         }
 
         if (items.Any(i => i.Kind == LeftoverKind.PathEntry && !i.Failed))
@@ -94,23 +119,37 @@ public static class RemovalService
 
     // ------------------------------------------------------------------------------------------------ files
 
-    private static (bool Ok, bool Scheduled, string Error) DeletePath(LeftoverItem item, bool force)
+    private static Outcome DeletePath(LeftoverItem item, bool force, BackupSession session)
     {
         var path = item.Path;
-        if (!Directory.Exists(path) && !File.Exists(path)) return (true, false, "");
+        if (!Directory.Exists(path) && !File.Exists(path)) return Outcome.Done;
 
         if (force) ProcessUtil.KillProcessesUnder(path);
 
-        if (TryDelete(path, out var err)) return (true, false, "");
-        if (!force) return (false, false, err);
+        // 1) Lixeira: dá para desfazer pela página Backups ou pela própria Lixeira
+        if (RecycleBin.Send(path, out var recycleError))
+        {
+            session.Add(BackupKinds.Recycled, path);
+            return new Outcome(true, false, "", Recycled: true);
+        }
+        Log.Info("Lixeira indisponível para " + path + " (" + recycleError + "); tentando excluir diretamente.");
 
-        // modo forçado: finaliza processos, toma posse, tenta de novo, senão agenda para o boot
+        // 2) exclusão direta (itens grandes demais para a Lixeira, unidades sem Lixeira)
+        if (TryDelete(path, out var err)) { session.Add(BackupKinds.Deleted, path); return Outcome.Done; }
+        if (!force) return Outcome.Fail(err);
+
+        // 3) modo forçado: finaliza processos, toma posse, tenta de novo, senão agenda para o boot
         ProcessUtil.KillProcessesUnder(path);
         Thread.Sleep(400);
         TakeOwnershipFs(path);
-        if (TryDelete(path, out err)) return (true, false, "");
+        if (TryDelete(path, out err)) { session.Add(BackupKinds.Deleted, path); return Outcome.Done; }
 
-        return ScheduleDeleteOnReboot(path) ? (true, true, "") : (false, false, err);
+        if (ScheduleDeleteOnReboot(path))
+        {
+            session.Add(BackupKinds.Deleted, path, label: path + " (na reinicialização)");
+            return new Outcome(true, true, "");
+        }
+        return Outcome.Fail(err);
     }
 
     private static bool TryDelete(string path, out string error)
@@ -153,10 +192,9 @@ public static class RemovalService
 
     private static void TakeOwnershipFs(string path)
     {
-        var quoted = "\"" + path + "\"";
-        var isDir = Directory.Exists(path);
-        ProcessUtil.Run("takeown.exe", "/F " + quoted + (isDir ? " /R /D S" : ""), 120000);
-        ProcessUtil.Run("icacls.exe", quoted + " /grant *S-1-5-32-544:F" + (isDir ? " /T" : "") + " /C /Q", 120000);
+        // .NET em vez de "takeown /D S": a letra de confirmação muda com o idioma do Windows (S/Y/O…)
+        var n = FsOwnership.TakeRecursive(path);
+        Log.Info("Posse tomada de " + n + " itens em " + path);
     }
 
     private static bool ScheduleDeleteOnReboot(string path)
@@ -188,37 +226,104 @@ public static class RemovalService
 
     // ------------------------------------------------------------------------------------------------ registry
 
-    private static void BackupKey(string fullPath, string backupFolder)
+    /// <summary>Exporta a chave para .reg antes de mexer nela. Retorna falso se o backup não pôde ser feito.</summary>
+    internal static bool BackupKey(string fullPath, BackupSession session, string kind = BackupKinds.Registry, string label = "", string? onlyValue = null)
     {
         try
         {
-            Directory.CreateDirectory(backupFolder);
-            var name = string.Concat(fullPath.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
-            if (name.Length > 150) name = name[..150] + "_" + fullPath.GetHashCode().ToString("x");
-            var file = Path.Combine(backupFolder, name + ".reg");
-            ProcessUtil.Run("reg.exe", "export \"" + fullPath + "\" \"" + file + "\" /y", 30000);
+            Directory.CreateDirectory(session.Folder);
+            var baseName = BackupSession.SafeFileName(fullPath);
+            var file = Path.Combine(session.Folder, baseName + ".reg");
+            for (var i = 2; File.Exists(file); i++) file = Path.Combine(session.Folder, baseName + " (" + i + ").reg");
+            var (code, output) = ProcessUtil.Run("reg.exe", "export \"" + fullPath + "\" \"" + file + "\" /y", 30000);
+            if (code != 0 || !File.Exists(file))
+            {
+                Log.Warn("Backup do registro falhou para " + fullPath + ": " + output);
+                return false;
+            }
+            if (onlyValue is not null) FilterRegToValue(file, onlyValue);
+            session.Add(kind, fullPath, Path.GetFileName(file), label);
+            return true;
         }
-        catch (Exception ex) { Log.Warn("Backup do registro falhou para " + fullPath + ": " + ex.Message); }
+        catch (Exception ex)
+        {
+            Log.Warn("Backup do registro falhou para " + fullPath + ": " + ex.Message);
+            return false;
+        }
     }
 
-    private static (bool Ok, bool Scheduled, string Error) DeleteRegistryKey(LeftoverItem item, bool force, string backupFolder)
+    /// <summary>
+    /// Reescreve o .reg exportado deixando só a chave principal e o valor indicado, para que restaurar
+    /// traga de volta apenas o que foi removido (e não outros valores apagados depois).
+    /// </summary>
+    internal static void FilterRegToValue(string regFile, string valueName)
+    {
+        try
+        {
+            var text = BackupService.ReadRegText(regFile);
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            var prefix = valueName.Length == 0 ? "@=" : "\"" + valueName.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"=";
+            var output = new System.Text.StringBuilder();
+            var section = 0;
+            var keeping = false;
+            var continuation = false;
+            foreach (var line in lines)
+            {
+                if (!continuation && line.StartsWith('['))
+                {
+                    section++;
+                    if (section == 1) output.Append(line).Append("\r\n");
+                    keeping = false;
+                    continue;
+                }
+                if (section == 0) { output.Append(line).Append("\r\n"); continue; } // cabeçalho
+                if (section > 1) continue; // subchaves não interessam
+                if (!continuation) keeping = line.StartsWith(prefix, StringComparison.Ordinal);
+                if (keeping) output.Append(line).Append("\r\n");
+                continuation = line.EndsWith('\\');
+            }
+            File.WriteAllText(regFile, output.ToString().TrimEnd() + "\r\n\r\n", System.Text.Encoding.Unicode);
+        }
+        catch (Exception ex) { Log.Warn("Não foi possível filtrar o backup " + regFile + ": " + ex.Message); }
+    }
+
+    private static string NormSimple(string s) => string.Concat(s.ToLowerInvariant().Where(char.IsLetterOrDigit));
+
+    /// <summary>Trava final: nunca apagar a entrada de desinstalação de OUTRO programa que continua instalado.</summary>
+    internal static string? OtherProgramGuard(string fullKey, string appName)
+    {
+        if (!fullKey.Contains(@"\Uninstall\", StringComparison.OrdinalIgnoreCase)) return null;
+        using var k = RegistryPath.Open(fullKey);
+        if (k is null) return null;
+        var dn = RegistryPath.ReadString(k, "DisplayName").Trim();
+        if (dn.Length == 0 || NormSimple(dn) == NormSimple(appName)) return null;
+        var loc = Environment.ExpandEnvironmentVariables(RegistryPath.ReadString(k, "InstallLocation").Trim().Trim('"'));
+        var (exe, _) = CommandLine.Split(Environment.ExpandEnvironmentVariables(RegistryPath.ReadString(k, "UninstallString")));
+        var installed = (loc.Length > 3 && (Directory.Exists(loc) || File.Exists(loc)))
+                        || (exe.Length > 3 && Path.IsPathRooted(exe) && File.Exists(exe)
+                            && !exe.Contains(@"\Windows\", StringComparison.OrdinalIgnoreCase));
+        return installed ? dn : null;
+    }
+
+    private static Outcome DeleteRegistryKey(LeftoverItem item, bool force, BackupSession session, string appName)
     {
         var full = item.Path.TrimEnd('\\');
-        if (!RegistryPath.Exists(full)) return (true, false, "");
-        BackupKey(full, backupFolder);
+        if (!RegistryPath.Exists(full)) return Outcome.Done;
+        if (OtherProgramGuard(full, appName) is { } other)
+            return Outcome.Fail("recusado: é a entrada de \"" + other + "\", outro programa que continua instalado");
 
         var (root, sub) = RegistryPath.Parse(full);
         var idx = sub.LastIndexOf('\\');
-        if (idx <= 0) return (false, false, "recusado: chave de nível superior");
+        if (idx <= 0) return Outcome.Fail("recusado: chave de nível superior");
+        if (!BackupKey(full, session)) return Outcome.Fail("recusado: não foi possível fazer o backup da chave");
         var parentSub = sub[..idx];
         var name = sub[(idx + 1)..];
 
-        string err;
-        if (TryDeleteKey(root, parentSub, name, out err)) return (true, false, "");
-        if (!force) return (false, false, err);
+        if (TryDeleteKey(root, parentSub, name, out var err)) return Outcome.Done;
+        if (!force) return Outcome.Fail(err);
 
         RegistryPath.TakeOwnershipRecursive(full);
-        return TryDeleteKey(root, parentSub, name, out err) ? (true, false, "") : (false, false, err);
+        return TryDeleteKey(root, parentSub, name, out err) ? Outcome.Done : Outcome.Fail(err);
     }
 
     private static bool TryDeleteKey(RegistryKey root, string parentSub, string name, out string error)
@@ -236,21 +341,21 @@ public static class RemovalService
         catch (Exception ex) { error = ex.Message; return false; }
     }
 
-    private static (bool Ok, bool Scheduled, string Error) DeleteRegistryValue(LeftoverItem item, bool force, string backupFolder)
+    private static Outcome DeleteRegistryValue(LeftoverItem item, bool force, BackupSession session)
     {
         var full = item.Path.TrimEnd('\\');
         using (var check = RegistryPath.Open(full))
         {
-            if (check is null) return (true, false, "");
-            if (check.GetValue(item.ValueName) is null && !RegistryPath.SafeValueNames(check).Contains(item.ValueName)) return (true, false, "");
+            if (check is null) return Outcome.Done;
+            if (check.GetValue(item.ValueName) is null && !RegistryPath.SafeValueNames(check).Contains(item.ValueName)) return Outcome.Done;
         }
-        BackupKey(full, backupFolder);
+        if (!BackupKey(full, session, label: "Valor \"" + item.ValueName + "\" em " + full, onlyValue: item.ValueName))
+            return Outcome.Fail("recusado: não foi possível fazer o backup");
 
-        string err;
-        if (TryDeleteValue(full, item.ValueName, out err)) return (true, false, "");
-        if (!force) return (false, false, err);
+        if (TryDeleteValue(full, item.ValueName, out var err)) return Outcome.Done;
+        if (!force) return Outcome.Fail(err);
         RegistryPath.TakeOwnershipRecursive(full);
-        return TryDeleteValue(full, item.ValueName, out err) ? (true, false, "") : (false, false, err);
+        return TryDeleteValue(full, item.ValueName, out err) ? Outcome.Done : Outcome.Fail(err);
     }
 
     private static bool TryDeleteValue(string full, string valueName, out string error)
@@ -268,11 +373,13 @@ public static class RemovalService
 
     // ------------------------------------------------------------------------------------------------ services / tasks / PATH
 
-    private static (bool Ok, bool Scheduled, string Error) DeleteService(LeftoverItem item, bool force)
+    private static Outcome DeleteService(LeftoverItem item, bool force, BackupSession session)
     {
         var name = item.Path;
         var key = @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\" + name;
-        if (!RegistryPath.Exists(key)) return (true, false, "");
+        if (!RegistryPath.Exists(key)) return Outcome.Done;
+        if (!BackupKey(key, session, BackupKinds.Service, "Serviço " + name))
+            return Outcome.Fail("recusado: não foi possível fazer o backup do serviço");
 
         if (force)
         {
@@ -293,9 +400,9 @@ public static class RemovalService
         }
 
         var (code, output) = ProcessUtil.Run("sc.exe", "delete \"" + name + "\"", 30000);
-        if (code == 0) return (true, false, "");
-        if (code == 1072 || output.Contains("1072")) return (true, true, ""); // marcado para exclusão
-        if (!RegistryPath.Exists(key)) return (true, false, "");
+        if (code == 0) return Outcome.Done;
+        if (code == 1072 || output.Contains("1072")) return new Outcome(true, true, ""); // marcado para exclusão
+        if (!RegistryPath.Exists(key)) return Outcome.Done;
 
         if (force)
         {
@@ -303,38 +410,70 @@ public static class RemovalService
             RegistryPath.TakeOwnershipRecursive(key);
             var (root, sub) = RegistryPath.Parse(key);
             var idx = sub.LastIndexOf('\\');
-            if (TryDeleteKey(root, sub[..idx], sub[(idx + 1)..], out _)) return (true, true, "");
+            if (TryDeleteKey(root, sub[..idx], sub[(idx + 1)..], out _)) return new Outcome(true, true, "");
         }
-        return (false, false, output.Length > 0 ? output : "sc delete retornou " + code);
+        return Outcome.Fail(output.Length > 0 ? output : "sc delete retornou " + code);
     }
 
-    private static (bool Ok, bool Scheduled, string Error) DeleteTask(LeftoverItem item)
+    private static Outcome DeleteTask(LeftoverItem item, BackupSession session)
     {
+        if (!BackupTask(item.Path, session)) return Outcome.Fail("recusado: não foi possível fazer o backup da tarefa");
         var (code, output) = ProcessUtil.Run("schtasks.exe", "/Delete /TN \"" + item.Path + "\" /F", 30000);
-        if (code == 0) return (true, false, "");
+        if (code == 0) return Outcome.Done;
         var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "Tasks", item.Path.TrimStart('\\'));
-        if (!File.Exists(file)) return (true, false, "");
-        return (false, false, output.Length > 0 ? output : "schtasks retornou " + code);
+        if (!File.Exists(file)) return Outcome.Done;
+        return Outcome.Fail(output.Length > 0 ? output : "schtasks retornou " + code);
     }
 
-    private static (bool Ok, bool Scheduled, string Error) RemovePathEntry(LeftoverItem item, string backupFolder)
+    /// <summary>Guarda a definição XML da tarefa (o arquivo original em System32\Tasks, ou a saída do schtasks).</summary>
+    internal static bool BackupTask(string taskPath, BackupSession session)
+    {
+        try
+        {
+            Directory.CreateDirectory(session.Folder);
+            var dest = Path.Combine(session.Folder, "tarefa " + BackupSession.SafeFileName(taskPath.TrimStart('\\')) + ".xml");
+            var src = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "Tasks", taskPath.TrimStart('\\'));
+            var saved = false;
+            try
+            {
+                if (File.Exists(src)) { File.Copy(src, dest, true); saved = true; }
+            }
+            catch { }
+            if (!saved)
+            {
+                var (code, xml) = ProcessUtil.Run("schtasks.exe", "/Query /TN \"" + taskPath + "\" /XML", 30000);
+                if (code != 0 || !xml.Contains("<Task", StringComparison.Ordinal)) return false;
+                File.WriteAllText(dest, xml.Trim(), System.Text.Encoding.Unicode);
+            }
+            session.Add(BackupKinds.Task, taskPath, Path.GetFileName(dest), "Tarefa " + taskPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Backup da tarefa falhou para " + taskPath + ": " + ex.Message);
+            return false;
+        }
+    }
+
+    private static Outcome RemovePathEntry(LeftoverItem item, BackupSession session)
     {
         var key = item.ValueName;
-        BackupKey(key, backupFolder);
+        if (!BackupKey(key, session, label: "PATH antes de remover \"" + item.Path + "\"", onlyValue: "Path"))
+            return Outcome.Fail("recusado: não foi possível fazer o backup");
         try
         {
             using var k = RegistryPath.Open(key, writable: true);
-            if (k is null) return (false, false, "chave de ambiente inacessível");
+            if (k is null) return Outcome.Fail("chave de ambiente inacessível");
             var raw = k.GetValue("Path", "", RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "";
             var kind = k.GetValueKind("Path");
             var target = item.Path.Trim().TrimEnd('\\');
             var kept = raw.Split(';').Where(s => !s.Trim().TrimEnd('\\').Equals(target, StringComparison.OrdinalIgnoreCase)).ToList();
             var newValue = string.Join(";", kept.Where(s => s.Trim().Length > 0));
-            if (newValue.Length == 0) return (false, false, "recusado: o PATH ficaria vazio");
+            if (newValue.Length == 0) return Outcome.Fail("recusado: o PATH ficaria vazio");
             k.SetValue("Path", newValue, kind == RegistryValueKind.ExpandString ? RegistryValueKind.ExpandString : RegistryValueKind.String);
-            return (true, false, "");
+            return Outcome.Done;
         }
-        catch (Exception ex) { return (false, false, ex.Message); }
+        catch (Exception ex) { return Outcome.Fail(ex.Message); }
     }
 
     private static void BroadcastEnvironmentChange()

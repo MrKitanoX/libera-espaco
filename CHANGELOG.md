@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0 — 2026-11-30
+
+### Correção importante
+- A varredura de resquícios podia oferecer, com confiança alta, as entradas de desinstalação de **outros programas do
+  mesmo fabricante** quando eles compartilham o mesmo código de produto. Foi o que aconteceu com os componentes da
+  NVIDIA (driver de vídeo, NVIDIA App, PhysX…) ao desinstalar o NVIDIA Broadcast. Agora códigos compartilhados são
+  descartados, entradas de outros programas instalados nunca são oferecidas, pastas, tarefas e serviços de outros
+  programas são ignorados, e a remoção recusa apagar a entrada de um programa que continua instalado.
+- A tomada de posse de pastas não depende mais do idioma do Windows (antes usava `takeown /D S`, que só funciona em
+  português).
+
+### Novidades
+- Menu lateral com páginas: Programas, Liberar espaço, Analisador de disco, Arquivos grandes, Duplicados,
+  Inicialização, Atualizações, Menu e extensões, Backups.
+- **Inicialização**: ativar, desativar e excluir itens do registro Run, das pastas Inicializar, tarefas de logon e boot
+  e serviços automáticos de terceiros.
+- **Analisador de disco** com mapa de blocos.
+- **Arquivos grandes e antigos** e **Duplicados** (SHA-256, ignora hard links, arquivos na nuvem e pastas de projetos).
+- **Atualizações** pelo winget.
+- **Menu de contexto** (ocultar itens de forma reversível) e **extensões de navegador** (loja de origem, permissões
+  amplas, instalações repetidas).
+- **Liberar espaço**: grupos de categorias, privacidade dos navegadores (histórico, cookies, formulários), componentes
+  do Windows (Otimização de Entrega, Windows.old, WinSxS, pontos de restauração antigos, logs do sistema) e opção de
+  fechar os navegadores antes de limpar.
+- **Limpeza automática** agendada.
+- **Backups**: página de restauração com manifesto por sessão. Arquivos e pastas removidos vão para a Lixeira; tarefas
+  e serviços passam a ter backup; ao remover um único valor de registro, o backup guarda só aquele valor.
+
 ## 1.0.0 — 2026-11-27
 
 Primeira versão.

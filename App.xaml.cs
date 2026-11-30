@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using LiberaEspaco.Services;
+using LiberaEspaco.Views;
 
 namespace LiberaEspaco;
 
@@ -10,32 +11,16 @@ public partial class App : Application
     public static string? AutoScanTarget { get; private set; }
     /// <summary>Nome de programa a selecionar ao abrir (argumento --select).</summary>
     public static string? AutoSelectTarget { get; private set; }
-    /// <summary>Abre o painel Liberar espaço ao iniciar (argumento --cleanup).</summary>
-    public static bool AutoOpenCleanup { get; private set; }
+    /// <summary>Página inicial (argumento --page: programas, limpeza, inicializacao, disco, grandes, duplicados, atualizacoes, contexto, backups).</summary>
+    public static string? StartPage { get; private set; }
 
-    private async Task RunHeadlessCleanAsync(string folder, string outFile)
+    private static string? ArgValue(string[] args, string name)
     {
-        var sb = new System.Text.StringBuilder();
-        try
-        {
-            var cat = new Services.CleanupCategory
-            {
-                Id = "test", Name = "Pasta de teste", Description = folder,
-                Targets = [new Services.CleanTarget(folder, MinAgeHours: 0)]
-            };
-            var list = new List<Services.CleanupCategory> { cat };
-            await Services.CleanupService.AnalyzeAsync(list, CancellationToken.None);
-            sb.AppendLine("Antes: " + cat.SizeText);
-            var r = await Services.CleanupService.CleanAsync(list, new Progress<string>(s => sb.AppendLine("  > " + s)), CancellationToken.None);
-            sb.AppendLine("Resultado: " + Models.Format.Bytes(r.BytesFreed) + " liberados, " + r.FilesDeleted + " apagados, " + r.FilesSkipped + " pulados");
-            sb.AppendLine("Status: " + cat.Status);
-            await Services.CleanupService.AnalyzeAsync(list, CancellationToken.None);
-            sb.AppendLine("Depois: " + cat.SizeText);
-        }
-        catch (Exception ex) { sb.AppendLine("ERRO: " + ex); }
-        File.WriteAllText(outFile, sb.ToString());
-        Shutdown(0);
+        var i = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
+
+    private static bool HasArg(string[] args, string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -48,64 +33,98 @@ public partial class App : Application
             Log.Error("Erro em tarefa assíncrona", args.Exception);
             args.SetObserved();
         };
-        Log.Info("LiberaEspaço iniciado.");
 
-        // Modo de linha de comando para diagnóstico: LiberaEspaco.exe --scan "Nome do programa" --out resultado.txt
-        // ou --scan-ui "Nome" para abrir a janela já com a varredura desse programa.
         var args = e.Args;
-        var uiIdx = Array.FindIndex(args, a => a.Equals("--scan-ui", StringComparison.OrdinalIgnoreCase));
-        if (uiIdx >= 0 && uiIdx + 1 < args.Length) AutoScanTarget = args[uiIdx + 1];
-        var selIdx = Array.FindIndex(args, a => a.Equals("--select", StringComparison.OrdinalIgnoreCase));
-        if (selIdx >= 0 && selIdx + 1 < args.Length) AutoSelectTarget = args[selIdx + 1];
-        AutoOpenCleanup = args.Any(a => a.Equals("--cleanup", StringComparison.OrdinalIgnoreCase));
+        var outFile = ArgValue(args, "--out");
 
-        // Diagnóstico do motor de limpeza numa pasta isolada: --clean-dir "C:\pasta" --out resultado.txt
-        var cdIdx = Array.FindIndex(args, a => a.Equals("--clean-dir", StringComparison.OrdinalIgnoreCase));
-        if (cdIdx >= 0 && cdIdx + 1 < args.Length)
+        // ---------------- modos sem interface
+        if (HasArg(args, "--auto-clean"))
         {
-            var outIdx2 = Array.FindIndex(args, a => a.Equals("--out", StringComparison.OrdinalIgnoreCase));
-            var outFile = outIdx2 >= 0 && outIdx2 + 1 < args.Length ? args[outIdx2 + 1] : Path.Combine(Log.LogDirectory, "clean-result.txt");
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            _ = RunHeadlessCleanAsync(args[cdIdx + 1], outFile);
+            _ = RunHeadless(() => ScheduledCleanup.RunAsync(dryRun: HasArg(args, "--dry-run")), outFile ?? Path.Combine(Log.LogDirectory, "auto-clean-result.txt"));
+            return;
         }
-        var scanIdx = Array.FindIndex(args, a => a.Equals("--scan", StringComparison.OrdinalIgnoreCase));
-        if (scanIdx >= 0 && scanIdx + 1 < args.Length)
+        if (ArgValue(args, "--diag") is { } module)
         {
-            var outIdx = Array.FindIndex(args, a => a.Equals("--out", StringComparison.OrdinalIgnoreCase));
-            var outFile = outIdx >= 0 && outIdx + 1 < args.Length ? args[outIdx + 1] : Path.Combine(Log.LogDirectory, "scan-result.txt");
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            _ = RunHeadlessScanAsync(args[scanIdx + 1], outFile);
+            var idx = Array.FindIndex(args, a => a.Equals("--diag", StringComparison.OrdinalIgnoreCase));
+            var rest = args.Skip(idx + 2).TakeWhile(a => !a.Equals("--out", StringComparison.OrdinalIgnoreCase)).ToArray();
+            _ = RunHeadless(() => Diagnostics.RunAsync(module, rest), outFile ?? Path.Combine(Log.LogDirectory, "diag-" + module + ".txt"));
+            return;
         }
+        if (ArgValue(args, "--clean-dir") is { } folder)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunHeadless(() => HeadlessCleanAsync(folder), outFile ?? Path.Combine(Log.LogDirectory, "clean-result.txt"));
+            return;
+        }
+        if (ArgValue(args, "--scan") is { } scanTarget)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunHeadless(() => HeadlessScanAsync(scanTarget), outFile ?? Path.Combine(Log.LogDirectory, "scan-result.txt"));
+            return;
+        }
+
+        // ---------------- interface
+        Log.Info("LiberaEspaço iniciado.");
+        AutoScanTarget = ArgValue(args, "--scan-ui");
+        AutoSelectTarget = ArgValue(args, "--select");
+        StartPage = ArgValue(args, "--page") ?? (HasArg(args, "--cleanup") ? "limpeza" : null);
+        var window = new MainWindow();
+        MainWindow = window;
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        window.Show();
     }
 
-    private async Task RunHeadlessScanAsync(string appName, string outFile)
+    private async Task RunHeadless(Func<Task<string>> work, string outFile)
+    {
+        string text;
+        try { text = await work(); }
+        catch (Exception ex) { text = "ERRO: " + ex; }
+        try { File.WriteAllText(outFile, text); } catch (Exception ex) { Log.Error("Falha ao gravar " + outFile, ex); }
+        Shutdown(0);
+    }
+
+    private static async Task<string> HeadlessCleanAsync(string folder)
     {
         var sb = new System.Text.StringBuilder();
-        try
+        var cat = new CleanupCategory
         {
-            var apps = await InstalledAppsService.GetProgramsAsync();
-            apps.AddRange(await InstalledAppsService.GetStoreAppsAsync());
-            sb.AppendLine("Aplicativos encontrados: " + apps.Count);
-            var app = apps.FirstOrDefault(a => a.Name.Equals(appName, StringComparison.OrdinalIgnoreCase))
-                      ?? apps.FirstOrDefault(a => a.Name.Contains(appName, StringComparison.OrdinalIgnoreCase));
-            if (app is null)
-            {
-                sb.AppendLine("Programa não encontrado: " + appName);
-                foreach (var a in apps.OrderBy(a => a.Name)) sb.AppendLine("  - " + a.Name + " | " + a.Publisher + " | " + a.Version + " | " + a.KindText + (a.IsBroken ? " | QUEBRADO" : ""));
-            }
-            else
-            {
-                sb.AppendLine("Alvo: " + app.Name + " | " + app.Publisher + " | " + app.Version + " | " + app.InstallLocation + " | " + app.UninstallString);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var items = await Services.LeftoverScanner.ScanAsync(app, new Progress<string>(s => sb.AppendLine("  > " + s)), CancellationToken.None);
-                sb.AppendLine("Resquícios: " + items.Count + " em " + sw.Elapsed.TotalSeconds.ToString("0.0") + "s");
-                foreach (var i in items)
-                    sb.AppendLine("  [" + i.Confidence + "] " + i.KindText + " | " + i.Display + " | " + i.Reason + (i.SizeBytes > 0 ? " | " + i.SizeText : ""));
-            }
+            Id = "test", Name = "Pasta de teste", Description = folder,
+            Targets = [new CleanTarget(folder, MinAgeHours: 0)]
+        };
+        var list = new List<CleanupCategory> { cat };
+        await CleanupService.AnalyzeAsync(list, CancellationToken.None);
+        sb.AppendLine("Antes: " + cat.SizeText);
+        var r = await CleanupService.CleanAsync(list, new Progress<string>(s => sb.AppendLine("  > " + s)), CancellationToken.None);
+        sb.AppendLine("Resultado: " + Models.Format.Bytes(r.BytesFreed) + " liberados, " + r.FilesDeleted + " apagados, " + r.FilesSkipped + " pulados");
+        sb.AppendLine("Status: " + cat.Status);
+        await CleanupService.AnalyzeAsync(list, CancellationToken.None);
+        sb.AppendLine("Depois: " + cat.SizeText);
+        return sb.ToString();
+    }
+
+    private static async Task<string> HeadlessScanAsync(string appName)
+    {
+        var sb = new System.Text.StringBuilder();
+        var apps = await InstalledAppsService.GetProgramsAsync();
+        apps.AddRange(await InstalledAppsService.GetStoreAppsAsync());
+        sb.AppendLine("Aplicativos encontrados: " + apps.Count);
+        var app = apps.FirstOrDefault(a => a.Name.Equals(appName, StringComparison.OrdinalIgnoreCase))
+                  ?? apps.FirstOrDefault(a => a.Name.Contains(appName, StringComparison.OrdinalIgnoreCase));
+        if (app is null)
+        {
+            sb.AppendLine("Programa não encontrado: " + appName);
+            foreach (var a in apps.OrderBy(a => a.Name)) sb.AppendLine("  - " + a.Name + " | " + a.Publisher + " | " + a.Version + " | " + a.KindText + (a.IsBroken ? " | QUEBRADO" : ""));
+            return sb.ToString();
         }
-        catch (Exception ex) { sb.AppendLine("ERRO: " + ex); }
-        File.WriteAllText(outFile, sb.ToString());
-        Shutdown(0);
+        sb.AppendLine("Alvo: " + app.Name + " | " + app.Publisher + " | " + app.Version + " | " + app.InstallLocation + " | " + app.UninstallString);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var items = await LeftoverScanner.ScanAsync(app, new Progress<string>(s => sb.AppendLine("  > " + s)), CancellationToken.None);
+        sb.AppendLine("Resquícios: " + items.Count + " em " + sw.Elapsed.TotalSeconds.ToString("0.0") + "s");
+        foreach (var i in items)
+            sb.AppendLine("  [" + i.Confidence + "] " + i.KindText + " | " + i.Display + " | " + i.Reason + (i.SizeBytes > 0 ? " | " + i.SizeText : ""));
+        return sb.ToString();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

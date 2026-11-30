@@ -87,13 +87,6 @@ public sealed class MainViewModel : ObservableObject
         RescanCommand = new RelayCommand(() => { if (_resultsApp is not null) _ = ScanAndShowAsync(_resultsApp, _resultsForceRemoval); }, () => _resultsApp is not null && !IsBusy);
         OpenLogCommand = new RelayCommand(() => ProcessUtil.OpenFolder(Log.LogDirectory));
 
-        OpenCleanupCommand = new RelayCommand(() => _ = OpenCleanupAsync(), () => !IsBusy);
-        CleanupRescanCommand = new RelayCommand(() => _ = AnalyzeCleanupAsync(), () => IsCleanupOpen && !IsCleanupScanning && !IsBusy);
-        CleanSelectedCommand = new RelayCommand(() => _ = CleanSelectedAsync(), () => IsCleanupOpen && !IsCleanupScanning && !IsBusy && CleanupCategories.Any(c => c.IsSelected && c.IsAvailable));
-        CloseCleanupCommand = new RelayCommand(() => { _cleanCts?.Cancel(); IsCleanupOpen = false; }, () => !IsBusy);
-        CleanupSelectDefaultCommand = new RelayCommand(() => { foreach (var c in CleanupCategories) c.IsSelected = c.DefaultSelected && c.IsAvailable; });
-        CleanupSelectAllCommand = new RelayCommand(() => { foreach (var c in CleanupCategories) c.IsSelected = c.IsAvailable; });
-        CleanupSelectNoneCommand = new RelayCommand(() => { foreach (var c in CleanupCategories) c.IsSelected = false; });
         OpenBackupsCommand = new RelayCommand(() => { Directory.CreateDirectory(Log.BackupDirectory); ProcessUtil.OpenFolder(Log.BackupDirectory); });
         ClearSearchCommand = new RelayCommand(() => SearchText = "");
 
@@ -253,7 +246,7 @@ public sealed class MainViewModel : ObservableObject
     public string BusyText { get => _busyText; private set => Set(ref _busyText, value); }
 
     private string _statusText = "Pronto.";
-    public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
+    public string StatusText { get => _statusText; private set { if (Set(ref _statusText, value)) AppStatus.Set(value); } }
 
     private string _lastLog = "";
     public string LastLog { get => _lastLog; private set => Set(ref _lastLog, value); }
@@ -328,124 +321,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand RemoveSelectedCommand { get; }
     public RelayCommand RescanCommand { get; }
     public RelayCommand OpenLogCommand { get; }
-    public RelayCommand OpenCleanupCommand { get; }
-    public RelayCommand CleanupRescanCommand { get; }
-    public RelayCommand CleanSelectedCommand { get; }
-    public RelayCommand CloseCleanupCommand { get; }
-    public RelayCommand CleanupSelectDefaultCommand { get; }
-    public RelayCommand CleanupSelectAllCommand { get; }
-    public RelayCommand CleanupSelectNoneCommand { get; }
-
-    // ------------------------------------------------------------------------------------------------ limpeza de espaço
-
-    private CancellationTokenSource? _cleanCts;
-    public ObservableCollection<CleanupCategory> CleanupCategories { get; } = [];
-
-    private bool _isCleanupOpen;
-    public bool IsCleanupOpen { get => _isCleanupOpen; private set { if (Set(ref _isCleanupOpen, value)) RelayCommand.Refresh(); } }
-
-    private bool _isCleanupScanning;
-    public bool IsCleanupScanning { get => _isCleanupScanning; private set { if (Set(ref _isCleanupScanning, value)) RelayCommand.Refresh(); } }
-
-    private string _cleanupSummary = "";
-    public string CleanupSummary { get => _cleanupSummary; private set => Set(ref _cleanupSummary, value); }
-
-    private string _cleanupReport = "";
-    public string CleanupReport { get => _cleanupReport; private set => Set(ref _cleanupReport, value); }
-
-    private string _cleanupSubtitle = "";
-    public string CleanupSubtitle { get => _cleanupSubtitle; private set => Set(ref _cleanupSubtitle, value); }
-
-    private async Task OpenCleanupAsync()
-    {
-        if (CleanupCategories.Count == 0)
-        {
-            foreach (var c in CleanupService.BuildCategories())
-            {
-                c.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName is nameof(CleanupCategory.IsSelected) or nameof(CleanupCategory.SizeBytes) or nameof(CleanupCategory.IsScanning))
-                        UpdateCleanupSummary();
-                };
-                CleanupCategories.Add(c);
-            }
-        }
-        CleanupReport = "";
-        IsCleanupOpen = true;
-        await AnalyzeCleanupAsync();
-    }
-
-    private async Task AnalyzeCleanupAsync()
-    {
-        _cleanCts?.Cancel();
-        _cleanCts = new CancellationTokenSource();
-        var ct = _cleanCts.Token;
-        IsCleanupScanning = true;
-        CleanupSubtitle = "Analisando o tamanho de cada categoria…";
-        foreach (var c in CleanupCategories) { c.Status = ""; c.Failed = false; }
-        try
-        {
-            await CleanupService.AnalyzeAsync(CleanupCategories, ct);
-            var total = CleanupCategories.Sum(c => c.SizeBytes);
-            CleanupSubtitle = "Até " + Format.Bytes(total) + " podem ser liberados. Marque as categorias e clique em Limpar. Arquivos em uso são pulados automaticamente.";
-        }
-        catch (OperationCanceledException) { CleanupSubtitle = "Análise cancelada."; }
-        catch (Exception ex) { Log.Error("Análise de limpeza falhou", ex); CleanupSubtitle = "Erro na análise: " + ex.Message; }
-        finally
-        {
-            if (!ct.IsCancellationRequested || _cleanCts?.Token == ct) IsCleanupScanning = false;
-            UpdateCleanupSummary();
-        }
-    }
-
-    private void UpdateCleanupSummary()
-    {
-        var sel = CleanupCategories.Where(c => c.IsSelected && c.IsAvailable).ToList();
-        var bytes = sel.Sum(c => c.SizeBytes);
-        CleanupSummary = sel.Count == 0
-            ? "Nenhuma categoria selecionada"
-            : sel.Count + (sel.Count == 1 ? " categoria selecionada" : " categorias selecionadas") + " • " + Format.Bytes(bytes);
-        RelayCommand.Refresh();
-    }
-
-    private async Task CleanSelectedAsync()
-    {
-        var selected = CleanupCategories.Where(c => c.IsSelected && c.IsAvailable).ToList();
-        if (selected.Count == 0 || IsBusy) return;
-        var bytes = selected.Sum(c => c.SizeBytes);
-        var warnings = new List<string>();
-        if (selected.Any(c => c.Kind == CleanupKind.RecycleBin)) warnings.Add("A Lixeira será esvaziada e os itens não poderão ser recuperados.");
-        if (selected.Any(c => c.Id == "shaders")) warnings.Add("O cache de shaders será apagado: jogos podem engasgar nas primeiras partidas enquanto recompilam.");
-        if (selected.Any(c => c.Kind == CleanupKind.WindowsUpdate)) warnings.Add("O serviço Windows Update será parado e reiniciado durante a limpeza.");
-        if (selected.Any(c => c.Id == "browsers")) warnings.Add("Feche os navegadores antes para que todo o cache possa ser apagado (arquivos abertos são pulados).");
-        var msg = "Limpar " + selected.Count + (selected.Count == 1 ? " categoria" : " categorias") + " (" + Format.Bytes(bytes) + ")?\n\n" +
-                  string.Join("\n", selected.Select(c => "• " + c.Name + " — " + Format.Bytes(c.SizeBytes))) +
-                  (warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings) : "") +
-                  "\n\nOs arquivos são apagados definitivamente (não vão para a Lixeira).";
-        if (!ConfirmDialog.Show(Owner, "Liberar espaço", msg, "Limpar agora", danger: true)) return;
-
-        _cts = new CancellationTokenSource();
-        IsBusy = true;
-        BusyTitle = "Liberando espaço";
-        BusyText = "Preparando…";
-        try
-        {
-            var progress = new Progress<string>(s => BusyText = s);
-            var r = await CleanupService.CleanAsync(selected, progress, _cts.Token);
-            CleanupReport = Format.Bytes(r.BytesFreed) + " liberados • " + r.FilesDeleted + " arquivos apagados" +
-                            (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + " em uso foram pulados (feche os programas e repita)" : "");
-            StatusText = "Limpeza concluída: " + CleanupReport;
-            Log.Info("Limpeza concluída: " + CleanupReport);
-        }
-        catch (OperationCanceledException) { StatusText = "Limpeza cancelada."; }
-        catch (Exception ex) { Log.Error("Limpeza falhou", ex); StatusText = "Erro: " + ex.Message; }
-        finally
-        {
-            IsBusy = false;
-            _cts = null;
-            UpdateCleanupSummary();
-        }
-    }
     public RelayCommand OpenBackupsCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
 

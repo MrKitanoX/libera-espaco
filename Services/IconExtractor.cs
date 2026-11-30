@@ -80,6 +80,19 @@ public static class IconExtractor
         return (s, index);
     }
 
+    /// <summary>Ícone de um arquivo qualquer (exe, dll, atalho, documento).</summary>
+    public static ImageSource? GetFileIcon(string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            if (File.Exists(path)) return LoadFromFile(path, 0);
+            if (Directory.Exists(path)) return ShellIcon(path);
+        }
+        catch { }
+        return null;
+    }
+
     private static ImageSource? LoadFromFile(string file, int index)
     {
         if (!File.Exists(file)) return null;
