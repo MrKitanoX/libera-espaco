@@ -11,7 +11,7 @@ using LiberaEspaco.Views;
 namespace LiberaEspaco.ViewModels;
 
 /// <summary>Envia vários caminhos para a Lixeira, com confirmação e relatório.</summary>
-internal static class RecycleHelper
+public static class RecycleHelper
 {
     public static bool Confirm(string title, IReadOnlyCollection<(string Path, long Size)> items, string what)
     {

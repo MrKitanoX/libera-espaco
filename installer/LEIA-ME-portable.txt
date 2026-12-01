@@ -15,6 +15,7 @@ Arquivos desta pasta
 O que ele faz
   • Programas: desinstala pelo desinstalador oficial e varre os resquícios em pastas, AppData, atalhos,
     registro, serviços, tarefas agendadas e PATH. Remove à força entradas quebradas.
+  • Sobras antigas: pastas de programas já desinstalados que não são usadas há meses, e atalhos quebrados.
   • Liberar espaço: temporários, caches de navegadores e aplicativos, privacidade, componentes do Windows
     (Windows.old, WinSxS, Otimização de Entrega, pontos de restauração antigos) e limpeza automática agendada.
   • Analisador de disco com mapa de blocos, arquivos grandes e antigos, e arquivos duplicados.

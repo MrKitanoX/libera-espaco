@@ -23,6 +23,15 @@ public static partial class DiagnosticsExtra
             case "schedule-test": task = ScheduleTest(sb); break;
             case "remove-leftovers": task = RemoveLeftovers(Diagnostics.Arg(args, 0), sb); break;
             case "restore": task = Restore(Diagnostics.Arg(args, 0), sb); break;
+            case "orphans": task = Orphans(Diagnostics.Arg(args, 0), sb); break;
+            case "recycle":
+            {
+                // --diag recycle <caminhos…>: mesmo caminho do botão "Mover para a Lixeira", só nos caminhos informados
+                var (ok, bytes, failed) = ViewModels.RecycleHelper.Send(args.Select(a => (a, 0L, (Action<bool, string>)((done, msg) => sb.AppendLine((done ? "OK    " : "FALHA ") + a + " | " + msg)))), "Sobras antigas");
+                sb.AppendLine(ok + " movidos, " + failed + " falhas");
+                break;
+            }
+            case "orphan-why": task = OrphanService.ExplainAsync(args.Skip(1), int.TryParse(Diagnostics.Arg(args, 0), out var d) ? d : 180).ContinueWith(t => { sb.Append(t.Result); }); break;
             default: handled = false; break;
         }
     }
@@ -165,6 +174,19 @@ public static partial class DiagnosticsExtra
         sb.AppendLine("removidos " + summary.Removed + " (Lixeira: " + summary.Recycled + "), falhas " + summary.Failed + ", agendados " + summary.Scheduled);
         sb.AppendLine("backup: " + summary.BackupFolder);
         foreach (var i in items) sb.AppendLine("  " + i.Status.PadRight(26) + i.KindText + " | " + i.Display);
+    }
+
+    private static async Task Orphans(string days, StringBuilder sb)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var items = await OrphanService.ScanAsync(int.TryParse(days, out var d) ? d : 180, true, true, true, true, null, CancellationToken.None);
+        sb.AppendLine(items.Count + " sobras, " + Format.Bytes(items.Sum(i => i.Size)) + ", " + sw.Elapsed.TotalSeconds.ToString("0.0") + " s");
+        foreach (var g in items.GroupBy(i => i.Area))
+        {
+            sb.AppendLine("== " + g.Key);
+            foreach (var i in g)
+                sb.AppendLine("  [" + i.Confidence + (i.IsSelected ? "/x" : "/ ") + "] " + i.KindText.PadRight(19) + (i.SizeText).PadLeft(10) + "  " + i.Path + Environment.NewLine + "        " + i.Reason + " | " + i.ActivityText);
+        }
     }
 
     /// <summary>--diag restore "pasta da sessão": restaura todos os itens restauráveis.</summary>

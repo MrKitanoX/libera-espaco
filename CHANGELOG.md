@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 — 2026-12-01
+
+- Nova página **Sobras antigas**: encontra pastas de programas já desinstalados (AppData, ProgramData e Program Files) que não são modificadas há meses, e atalhos quebrados na Área de trabalho, Menu Iniciar e Inicializar. Antes de oferecer uma pasta, confere programas instalados (inclusive componentes ocultos), jogos da Steam e da Epic, processos, serviços, itens de inicialização, drivers e o fabricante dos executáveis dentro dela; pastas criadas junto com a instalação de outro programa são ignoradas. Pastas com jogos salvos, de editoras de jogos e de LocalLow ficam com confiança baixa e desmarcadas. Tudo vai para a Lixeira e pode ser restaurado em Backups.
+
 ## 1.1.0 — 2026-11-30
 
 ### Correção importante

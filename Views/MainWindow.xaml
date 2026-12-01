@@ -70,6 +70,8 @@
                     <TextBlock Text="DESINSTALAR" Style="{StaticResource NavSection}" Margin="12,6,0,6"/>
                     <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE71D;" Content="Programas" AutomationProperties.Name="Programas"
                                  IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=programas, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="programas"/>
+                    <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xE7C1;" Content="Sobras antigas" AutomationProperties.Name="Sobras antigas"
+                                 IsChecked="{Binding CurrentKey, Converter={StaticResource EqualsToBool}, ConverterParameter=sobras, Mode=OneWay}" Command="{Binding NavigateCommand}" CommandParameter="sobras"/>
 
                     <TextBlock Text="LIMPAR" Style="{StaticResource NavSection}"/>
                     <RadioButton GroupName="nav" Style="{StaticResource NavButton}" Tag="&#xEA99;" Content="Liberar espaço" AutomationProperties.Name="Liberar espaço"
@@ -99,6 +101,7 @@
         <!-- ================================================================ Páginas (todas ficam carregadas: trocar de página não perde o estado) -->
         <Grid Grid.Row="1" Grid.Column="1">
             <pages:ProgramsPage DataContext="{Binding Programs}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=programas}"/>
+            <pages:OrphansPage DataContext="{Binding Orphans}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=sobras}"/>
             <pages:CleanupPage DataContext="{Binding Cleanup}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=limpeza}"/>
             <pages:DiskPage DataContext="{Binding Disk}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=disco}"/>
             <pages:LargeFilesPage DataContext="{Binding LargeFiles}" Visibility="{Binding DataContext.CurrentKey, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualsToVis}, ConverterParameter=grandes}"/>

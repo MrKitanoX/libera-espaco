@@ -325,6 +325,7 @@ public sealed class ShellViewModel : ObservableObject
         Pages = new Dictionary<string, object>
         {
             ["programas"] = Programs,
+            ["sobras"] = Orphans,
             ["limpeza"] = Cleanup,
             ["inicializacao"] = Startup,
             ["disco"] = Disk,
@@ -339,6 +340,7 @@ public sealed class ShellViewModel : ObservableObject
     }
 
     public MainViewModel Programs { get; } = new();
+    public OrphansViewModel Orphans { get; } = new();
     public CleanupViewModel Cleanup { get; } = new();
     public StartupViewModel Startup { get; } = new();
     public DiskViewModel Disk { get; } = new();
@@ -353,6 +355,7 @@ public sealed class ShellViewModel : ObservableObject
     public IReadOnlyList<NavItem> NavItems { get; } =
     [
         new() { Key = "programas", Title = "Programas", Glyph = "", Section = "DESINSTALAR" },
+        new() { Key = "sobras", Title = "Sobras antigas", Glyph = "", Section = "DESINSTALAR" },
         new() { Key = "limpeza", Title = "Liberar espaço", Glyph = "", Section = "LIMPAR" },
         new() { Key = "disco", Title = "Analisador de disco", Glyph = "", Section = "LIMPAR" },
         new() { Key = "grandes", Title = "Arquivos grandes", Glyph = "", Section = "LIMPAR" },
