@@ -15,13 +15,13 @@ Installers:
 - Architecture: x64
   Scope: user
   InstallerUrl: https://github.com/MrKitanoX/libera-espaco/releases/download/v1.3.0/LiberaEspaco-Setup-1.3.0.exe
-  InstallerSha256: 5A41819A520BBA2B0F21B4C10582466676B709D0760A46396413A97CC4288BF3
+  InstallerSha256: 70E57992A3BDFC2DED7AC797949DBF5D4DC25824169049EFD7745B6BD1EF07B9
   InstallerSwitches:
     Custom: /CURRENTUSER
 - Architecture: x64
   Scope: machine
   InstallerUrl: https://github.com/MrKitanoX/libera-espaco/releases/download/v1.3.0/LiberaEspaco-Setup-1.3.0.exe
-  InstallerSha256: 5A41819A520BBA2B0F21B4C10582466676B709D0760A46396413A97CC4288BF3
+  InstallerSha256: 70E57992A3BDFC2DED7AC797949DBF5D4DC25824169049EFD7745B6BD1EF07B9
   ElevationRequirement: elevatesSelf
   InstallerSwitches:
     Custom: /ALLUSERS
