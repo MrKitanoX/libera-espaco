@@ -1,4 +1,4 @@
-using LiberaEspaco.Infrastructure;
+﻿using LiberaEspaco.Infrastructure;
 
 namespace LiberaEspaco.Models;
 
@@ -15,33 +15,38 @@ public sealed class LeftoverItem : ObservableObject
     public string Reason { get; init; } = "";
     public Confidence Confidence { get; init; }
     public long SizeBytes { get; set; }
+    /// <summary>Programa a que o resquício pertence (preenchido na desinstalação em lote).</summary>
+    public string Owner { get; set; } = "";
 
     private bool _isSelected;
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 
     private string _status = "";
-    public string Status { get => _status; set => Set(ref _status, value); }
+    public string Status { get => _status; set { if (Set(ref _status, value)) OnPropertyChanged(nameof(IsDone)); } }
+
+    /// <summary>Já removido, enviado para a Lixeira ou agendado para a reinicialização.</summary>
+    public bool IsDone => Status.Length > 0 && (Status == L.T("Removido") || Status == L.T("Movido para a Lixeira") || Status.StartsWith(L.T("Agendado"), StringComparison.Ordinal));
 
     private bool _failed;
     public bool Failed { get => _failed; set => Set(ref _failed, value); }
 
     public string Display => Kind switch
     {
-        LeftoverKind.RegistryValue => Path + "  →  " + (ValueName.Length == 0 ? "(Padrão)" : ValueName),
-        LeftoverKind.PathEntry => "PATH: " + Path,
+        LeftoverKind.RegistryValue => Path + "  →  " + (ValueName.Length == 0 ? L.T("(Padrão)") : ValueName),
+        LeftoverKind.PathEntry => L.T("PATH: ") + Path,
         _ => Path
     };
 
     public string KindText => Kind switch
     {
-        LeftoverKind.Folder => "Pasta",
-        LeftoverKind.File => "Arquivo",
-        LeftoverKind.Shortcut => "Atalho",
-        LeftoverKind.RegistryKey => "Chave de registro",
-        LeftoverKind.RegistryValue => "Valor de registro",
-        LeftoverKind.Service => "Serviço",
-        LeftoverKind.ScheduledTask => "Tarefa agendada",
-        LeftoverKind.PathEntry => "Variável PATH",
+        LeftoverKind.Folder => L.T("Pasta"),
+        LeftoverKind.File => L.T("Arquivo"),
+        LeftoverKind.Shortcut => L.T("Atalho"),
+        LeftoverKind.RegistryKey => L.T("Chave de registro"),
+        LeftoverKind.RegistryValue => L.T("Valor de registro"),
+        LeftoverKind.Service => L.T("Serviço"),
+        LeftoverKind.ScheduledTask => L.T("Tarefa agendada"),
+        LeftoverKind.PathEntry => L.T("Variável PATH"),
         _ => Kind.ToString()
     };
 

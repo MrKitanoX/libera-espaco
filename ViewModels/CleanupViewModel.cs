@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
@@ -76,9 +76,9 @@ public sealed class CleanupViewModel : PageViewModel
         var sel = Categories.Where(c => c.IsSelected && c.IsAvailable).ToList();
         var bytes = sel.Sum(c => c.SizeBytes);
         Summary = sel.Count == 0
-            ? "Nenhuma categoria selecionada"
-            : sel.Count + (sel.Count == 1 ? " categoria selecionada" : " categorias selecionadas") + " • " + Format.Bytes(bytes)
-              + (sel.Any(c => c.SizeUnknown) ? " + WinSxS" : "");
+            ? L.T("Nenhuma categoria selecionada")
+            : sel.Count + (sel.Count == 1 ? L.T(" categoria selecionada") : L.T(" categorias selecionadas")) + " • " + Format.Bytes(bytes)
+              + (sel.Any(c => c.SizeUnknown) ? L.T(" + WinSxS") : "");
         _totalBytes = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
         OnPropertyChanged(nameof(TotalText));
         RelayCommand.Refresh();
@@ -90,15 +90,15 @@ public sealed class CleanupViewModel : PageViewModel
         _analyzeCts = new CancellationTokenSource();
         var ct = _analyzeCts.Token;
         IsScanning = true;
-        Subtitle = "Analisando o tamanho de cada categoria…";
+        Subtitle = L.T("Analisando o tamanho de cada categoria…");
         foreach (var c in Categories) { c.Status = ""; c.Failed = false; }
         try
         {
             await CleanupService.AnalyzeAsync(Categories, ct);
             var total = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
-            Subtitle = "Até " + Format.Bytes(total) + " podem ser liberados. Marque as categorias e clique em Limpar. Arquivos em uso são pulados automaticamente.";
+            Subtitle = L.T("Até ") + Format.Bytes(total) + L.T(" podem ser liberados. Marque as categorias e clique em Limpar. Arquivos em uso são pulados automaticamente.");
         }
-        catch (OperationCanceledException) { Subtitle = "Análise cancelada."; }
+        catch (OperationCanceledException) { Subtitle = L.T("Análise cancelada."); }
         catch (Exception ex) { Log.Error("Análise de limpeza falhou", ex); Subtitle = "Erro na análise: " + ex.Message; }
         finally
         {
@@ -114,11 +114,11 @@ public sealed class CleanupViewModel : PageViewModel
 
         var bytes = selected.Sum(c => c.SizeBytes);
         var warnings = selected.Where(c => c.Warning.Length > 0).Select(c => c.Warning).Distinct().ToList();
-        var msg = "Limpar " + selected.Count + (selected.Count == 1 ? " categoria" : " categorias") + " (" + Format.Bytes(bytes) + ")?\n\n" +
+        var msg = L.T("Limpar ") + selected.Count + (selected.Count == 1 ? L.T(" categoria") : L.T(" categorias")) + " (" + Format.Bytes(bytes) + ")?\n\n" +
                   string.Join("\n", selected.Select(c => "• " + c.Name + ": " + c.SizeText)) +
                   (warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings) : "") +
-                  "\n\nOs arquivos são apagados definitivamente (não vão para a Lixeira).";
-        if (!ConfirmDialog.Show(Owner, "Liberar espaço", msg, "Limpar agora", danger: true)) return;
+                  L.T("\n\nOs arquivos são apagados definitivamente (não vão para a Lixeira).");
+        if (!ConfirmDialog.Ask("cleanup.clean", L.T("Liberar espaço"), msg, L.T("Limpar agora"), danger: true)) return;
 
         // navegadores abertos travam os arquivos de cache, cookies e histórico
         var procs = selected.SelectMany(c => c.ProcessNames).Distinct().ToList();
@@ -126,20 +126,21 @@ public sealed class CleanupViewModel : PageViewModel
         if (running.Count > 0)
         {
             var names = string.Join(", ", running.Select(CleanupService.BrowserDisplayName));
-            var close = ConfirmDialog.Show(Owner, "Navegadores abertos",
-                names + (running.Count == 1 ? " está aberto" : " estão abertos") + ". Enquanto estiverem abertos, parte do cache e dos dados de navegação não pode ser apagada.\n\n" +
-                "Fechar agora? Abas abertas costumam ser restauradas quando você abrir o navegador de novo.",
-                "Fechar e limpar", cancelText: "Limpar sem fechar");
+            var close = ConfirmDialog.Show(Owner, L.T("Navegadores abertos"),
+                names + (running.Count == 1 ? L.T(" está aberto") : L.T(" estão abertos")) + L.T(". Enquanto estiverem abertos, parte do cache e dos dados de navegação não pode ser apagada.\n\n") +
+                L.T("Fechar agora? Abas abertas costumam ser restauradas quando você abrir o navegador de novo."),
+                L.T("Fechar e limpar"), cancelText: L.T("Limpar sem fechar"));
             if (close) await Task.Run(() => CleanupService.CloseProcesses(running));
         }
 
-        await RunBusyAsync("Preparando a limpeza…", async ct =>
+        await RunBusyAsync(L.T("Preparando a limpeza…"), async ct =>
         {
             var r = await CleanupService.CleanAsync(selected, TextProgress(), ct);
-            Report = Format.Bytes(r.BytesFreed) + " liberados • " + r.FilesDeleted + " arquivos apagados" +
-                     (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + " em uso foram pulados (feche os programas e repita)" : "");
-            Status("Limpeza concluída: " + Report);
+            Report = Format.Bytes(r.BytesFreed) + L.T(" liberados • ") + r.FilesDeleted + L.T(" arquivos apagados") +
+                     (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + L.T(" em uso foram pulados (feche os programas e repita)") : "");
+            Status(L.T("Limpeza concluída: ") + Report);
             Log.Info("Limpeza concluída: " + Report);
+            SettingsService.AddCleaned(r.BytesFreed);
         });
         UpdateSummary();
     }
@@ -148,16 +149,16 @@ public sealed class CleanupViewModel : PageViewModel
 
     public IReadOnlyList<KeyValuePair<string, string>> Frequencies { get; } =
     [
-        new("daily", "Todos os dias"),
-        new("weekly", "Toda semana"),
-        new("monthly", "Todo mês"),
+        new("daily", L.T("Todos os dias")),
+        new("weekly", L.T("Toda semana")),
+        new("monthly", L.T("Todo mês")),
     ];
 
     public IReadOnlyList<KeyValuePair<int, string>> WeekDays { get; } =
         ScheduledCleanup.DayLabels.Select((d, i) => new KeyValuePair<int, string>(i, d)).ToList();
 
     public IReadOnlyList<KeyValuePair<int, string>> MonthDays { get; } =
-        Enumerable.Range(1, 28).Select(d => new KeyValuePair<int, string>(d, "dia " + d)).ToList();
+        Enumerable.Range(1, 28).Select(d => new KeyValuePair<int, string>(d, L.T("dia ") + d)).ToList();
 
     public IReadOnlyList<string> Times { get; } =
         Enumerable.Range(0, 48).Select(i => TimeSpan.FromMinutes(i * 30).ToString(@"hh\:mm")).ToList();
@@ -206,7 +207,7 @@ public sealed class CleanupViewModel : PageViewModel
         get
         {
             var names = Categories.Where(c => ScheduleCategoryIds.Contains(c.Id)).Select(c => c.Name).ToList();
-            return names.Count == 0 ? "Nenhuma categoria escolhida. Marque as categorias na lista e clique em \"Usar a seleção atual\"." : string.Join(", ", names);
+            return names.Count == 0 ? L.T("Nenhuma categoria escolhida. Marque as categorias na lista e clique em \"Usar a seleção atual\".") : string.Join(", ", names);
         }
     }
 
@@ -226,7 +227,7 @@ public sealed class CleanupViewModel : PageViewModel
         _time = Times.Contains(s.Time) ? s.Time : "12:00";
         _scheduleCategoryIds = s.Categories.Count > 0
             ? s.Categories.ToList()
-            : Categories.Where(c => c.DefaultSelected && c.Group != CleanupService.GroupPrivacy).Select(c => c.Id).ToList();
+            : Categories.Where(c => c.DefaultSelected && c.Group != L.T(CleanupService.GroupPrivacy)).Select(c => c.Id).ToList();
         _scheduleDirty = false;
         UpdateScheduleStatus();
     }
@@ -236,9 +237,9 @@ public sealed class CleanupViewModel : PageViewModel
         var s = SettingsService.Current.Schedule;
         var exists = s.Enabled && ScheduledCleanup.TaskExists();
         ScheduleStatus = !s.Enabled
-            ? "Desativada."
-            : (exists ? "Ativa: " + ScheduledCleanup.Describe(s) + "." : "Configurada, mas a tarefa do Windows não foi encontrada. Salve de novo para recriá-la.")
-              + (s.LastRun is { } lr ? "\nÚltima execução: " + lr.ToString("dd/MM/yyyy HH:mm") + " (" + s.LastResult + ")." : "\nAinda não executou.");
+            ? L.T("Desativada.")
+            : (exists ? L.T("Ativa: ") + ScheduledCleanup.Describe(s) + "." : L.T("Configurada, mas a tarefa do Windows não foi encontrada. Salve de novo para recriá-la."))
+              + (s.LastRun is { } lr ? L.T("\nÚltima execução: ") + lr.ToString(L.T("dd/MM/yyyy HH:mm")) + " (" + s.LastResult + ")." : L.T("\nAinda não executou."));
     }
 
     private void SaveSchedule()
@@ -246,9 +247,25 @@ public sealed class CleanupViewModel : PageViewModel
         var s = SettingsService.Current.Schedule;
         if (ScheduleEnabled && ScheduleCategoryIds.Count == 0)
         {
-            ConfirmDialog.Show(Owner, "Limpeza automática", "Escolha pelo menos uma categoria: marque na lista e clique em \"Usar a seleção atual\".", "OK", info: true);
+            ConfirmDialog.Show(Owner, L.T("Limpeza automática"), L.T("Escolha pelo menos uma categoria: marque na lista e clique em \"Usar a seleção atual\"."), "OK", info: true);
             return;
         }
+        var preview = new ScheduleSettings
+        {
+            Enabled = ScheduleEnabled,
+            Frequency = Frequency.Key ?? "weekly",
+            Day = (Frequency.Key ?? "weekly") == "monthly" ? MonthDay.Key : WeekDay.Key,
+            Time = Time
+        };
+        var ask = ScheduleEnabled
+            ? ConfirmDialog.Ask("cleanup.schedule-on", L.T("Limpeza automática"),
+                L.T("Agendar a limpeza automática: ") + ScheduledCleanup.Describe(preview) + L.T(".\n\nCategorias: ") + ScheduleCategoriesText +
+                L.T("\n\nNesse horário o Windows abre o LiberaEspaço em segundo plano, que apaga definitivamente os arquivos dessas categorias sem perguntar de novo."),
+                "Agendar")
+            : !s.Enabled || ConfirmDialog.Ask("cleanup.schedule-off", L.T("Limpeza automática"),
+                L.T("Desativar a limpeza automática? A tarefa agendada do Windows será removida."), "Desativar");
+        if (!ask) return;
+
         s.Enabled = ScheduleEnabled;
         s.Frequency = Frequency.Key ?? "weekly";
         s.Day = s.Frequency == "monthly" ? MonthDay.Key : WeekDay.Key;
@@ -258,12 +275,12 @@ public sealed class CleanupViewModel : PageViewModel
         var error = s.Enabled ? ScheduledCleanup.CreateTask(s) : ScheduledCleanup.DeleteTask();
         if (error is not null)
         {
-            ConfirmDialog.Show(Owner, "Não foi possível salvar o agendamento", error, "OK", info: true);
+            ConfirmDialog.Show(Owner, L.T("Não foi possível salvar o agendamento"), error, "OK", info: true);
             return;
         }
         SettingsService.Save();
         ScheduleDirty = false;
         UpdateScheduleStatus();
-        Status(s.Enabled ? "Limpeza automática agendada: " + ScheduledCleanup.Describe(s) + "." : "Limpeza automática desativada.");
+        Status(s.Enabled ? L.T("Limpeza automática agendada: ") + ScheduledCleanup.Describe(s) + "." : L.T("Limpeza automática desativada."));
     }
 }

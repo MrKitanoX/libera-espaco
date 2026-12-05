@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 
 namespace LiberaEspaco.Services;
 
@@ -17,7 +17,10 @@ public static class Log
         string exeDir;
         try { exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? AppContext.BaseDirectory ?? ""; } catch { exeDir = ""; }
         IsPortable = exeDir.Length > 0 && File.Exists(Path.Combine(exeDir, "portable.txt"));
-        DataRoot = IsPortable
+        // LIBERAESPACO_DATA_DIR: usado pelos testes automatizados para nunca tocar nas configurações reais
+        var overrideRoot = Environment.GetEnvironmentVariable("LIBERAESPACO_DATA_DIR");
+        DataRoot = !string.IsNullOrWhiteSpace(overrideRoot) ? overrideRoot
+            : IsPortable
             ? Path.Combine(exeDir, "data")
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LiberaEspaco");
         LogDirectory = Path.Combine(DataRoot, "logs");

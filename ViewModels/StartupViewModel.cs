@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
@@ -61,19 +61,19 @@ public sealed class StartupViewModel : PageViewModel
     private void UpdateSummary()
     {
         var on = Items.Count(i => i.IsEnabled);
-        Summary = Items.Count + " itens • " + on + " ativados • " + (Items.Count - on) + " desativados"
-                  + (Items.Any(i => !i.TargetExists) ? " • " + Items.Count(i => !i.TargetExists) + " apontam para arquivo inexistente" : "");
+        Summary = Items.Count + L.T(" itens • ") + on + L.T(" ativados • ") + (Items.Count - on) + L.T(" desativados")
+                  + (Items.Any(i => !i.TargetExists) ? " • " + Items.Count(i => !i.TargetExists) + L.T(" apontam para arquivo inexistente") : "");
     }
 
     public async Task LoadAsync()
     {
-        await RunBusyAsync("Lendo os itens de inicialização…", async ct =>
+        await RunBusyAsync(L.T("Lendo os itens de inicialização…"), async ct =>
         {
             var list = await StartupService.LoadAsync();
             Items.Clear();
             foreach (var i in list) Items.Add(i);
             UpdateSummary();
-            Status(Items.Count + " itens de inicialização encontrados.");
+            Status(Items.Count + L.T(" itens de inicialização encontrados."));
             _ = Task.Run(() =>
             {
                 foreach (var i in list)
@@ -89,21 +89,31 @@ public sealed class StartupViewModel : PageViewModel
     {
         if (item is null) return;
         var target = !item.IsEnabled;
+        var isService = item.Source == StartupSource.Service;
+        var ok = target
+            ? ConfirmDialog.Ask(isService ? "startup.service-on" : "startup.enable", L.T("Ativar na inicialização"),
+                L.T("Ativar \"") + item.Name + "\"?\n\n" + (isService ? L.T("O serviço volta a iniciar automaticamente com o Windows.") : L.T("O programa volta a abrir sozinho junto com o Windows.")), "Ativar")
+            : ConfirmDialog.Ask(isService ? "startup.service-off" : "startup.disable", L.T("Desativar da inicialização"),
+                L.T("Desativar \"") + item.Name + "\"?\n\n" + (isService
+                    ? L.T("O serviço passa a iniciar manualmente. Desativar serviços de drivers ou de segurança pode fazer recursos pararem de funcionar.")
+                    : L.T("O programa não é desinstalado: só deixa de abrir sozinho com o Windows.")) + L.T(" Dá para reativar aqui a qualquer momento."),
+                "Desativar");
+        if (!ok) { item.Resync(); return; }
         var error = StartupService.SetEnabled(item, target);
         if (error is null)
         {
             item.IsEnabled = target;
             item.Failed = false;
             item.Status = item.Source == StartupSource.Service
-                ? (target ? "Volta a iniciar automaticamente" : "Passa a iniciar manualmente") + " a partir da próxima inicialização"
-                : target ? "Ativado" : "Desativado (vale a partir do próximo logon)";
+                ? (target ? L.T("Volta a iniciar automaticamente") : L.T("Passa a iniciar manualmente")) + L.T(" a partir da próxima inicialização")
+                : target ? L.T("Ativado") : L.T("Desativado (vale a partir do próximo logon)");
             Log.Info("Inicialização: " + item.Name + " " + (target ? "ativado" : "desativado"));
-            Status(item.Name + (target ? " ativado." : " desativado."));
+            Status(item.Name + (target ? L.T(" ativado.") : L.T(" desativado.")));
         }
         else
         {
             item.Failed = true;
-            item.Status = "Falhou: " + error;
+            item.Status = L.T("Falhou: ") + error;
             item.Resync();
             Log.Warn("Inicialização: falha ao alterar " + item.Name + ": " + error);
         }
@@ -115,25 +125,25 @@ public sealed class StartupViewModel : PageViewModel
         if (item is null) return;
         var what = item.Source switch
         {
-            StartupSource.Task => "a tarefa agendada \"" + item.Location + "\"",
-            StartupSource.FolderUser or StartupSource.FolderCommon => "o atalho \"" + item.ValueName + "\" (vai para a Lixeira)",
-            _ => "a entrada \"" + item.Name + "\" do registro"
+            StartupSource.Task => L.T("a tarefa agendada \"") + item.Location + "\"",
+            StartupSource.FolderUser or StartupSource.FolderCommon => L.T("o atalho \"") + item.ValueName + L.T("\" (vai para a Lixeira)"),
+            _ => L.T("a entrada \"") + item.Name + L.T("\" do registro")
         };
-        var msg = "Excluir " + what + "?\n\nO programa não é desinstalado: só deixa de abrir com o Windows. Um backup fica na página Backups." +
-                  (item.TargetExists ? "\n\nSe quiser só impedir que abra, prefira Desativar." : "\n\nO arquivo que ela executa não existe mais, então excluir é seguro.");
-        if (!ConfirmDialog.Show(Owner, "Excluir item de inicialização", msg, "Excluir", danger: true)) return;
+        var msg = L.T("Excluir ") + what + L.T("?\n\nO programa não é desinstalado: só deixa de abrir com o Windows. Um backup fica na página Backups.") +
+                  (item.TargetExists ? L.T("\n\nSe quiser só impedir que abra, prefira Desativar.") : L.T("\n\nO arquivo que ela executa não existe mais, então excluir é seguro."));
+        if (!ConfirmDialog.Ask("startup.delete", L.T("Excluir item de inicialização"), msg, "Excluir", danger: true)) return;
         var error = StartupService.Delete(item);
         if (error is null)
         {
             Items.Remove(item);
             UpdateSummary();
             Log.Info("Inicialização: excluído " + item.Name);
-            Status(item.Name + " excluído da inicialização.");
+            Status(item.Name + L.T(" excluído da inicialização."));
         }
         else
         {
             item.Failed = true;
-            item.Status = "Falhou: " + error;
+            item.Status = L.T("Falhou: ") + error;
         }
     }
 }

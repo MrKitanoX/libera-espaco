@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -35,9 +35,9 @@ public sealed class ContextMenuItem : ObservableObject
 
     public bool CanToggle => !RequiresAdmin || ViewModels.MainViewModel.IsElevated;
     public void Resync() => OnPropertyChanged(nameof(IsEnabled));
-    public string StateText => IsEnabled ? "Ativo" : "Oculto";
-    public string TypeText => Type == "verb" ? "Comando" : "Extensão do shell";
-    public string PublisherText => Publisher.Length > 0 ? Publisher : "Fabricante desconhecido";
+    public string StateText => IsEnabled ? L.T("Ativo") : L.T("Oculto");
+    public string TypeText => Type == "verb" ? L.T("Comando") : L.T("Extensão do shell");
+    public string PublisherText => Publisher.Length > 0 ? Publisher : L.T("Fabricante desconhecido");
     public string SearchBlob => (Name + " " + Publisher + " " + Command + " " + FilePath + " " + Locations).ToLowerInvariant();
 }
 
@@ -53,7 +53,7 @@ public static class ContextMenuService
         ("Directory\\Background", "Fundo da pasta"),
         ("Folder", "Pastas"),
         ("Drive", "Unidades"),
-        ("DesktopBackground", "Área de trabalho"),
+        ("DesktopBackground", L.T("Área de trabalho")),
     ];
 
     private static readonly string[] Hives = [@"HKEY_CURRENT_USER\Software\Classes", @"HKEY_LOCAL_MACHINE\SOFTWARE\Classes"];
@@ -91,8 +91,9 @@ public static class ContextMenuService
         foreach (var hive in Hives)
         {
             var machine = hive.StartsWith("HKEY_LOCAL_MACHINE");
-            foreach (var (sub, label) in Locations)
+            foreach (var (sub, ptLabel) in Locations)
             {
+                var label = L.T(ptLabel);
                 // ---- verbos estáticos: shell\<verbo>
                 var shellPath = hive + "\\" + sub + "\\shell";
                 using (var shell = RegistryPath.Open(shellPath))
@@ -117,7 +118,7 @@ public static class ContextMenuService
                         {
                             // implementado por um componente COM: o fabricante é o da DLL
                             var (_, dll) = ClsidInfo(handler);
-                            cmd = dll.Length > 0 ? dll : "(componente COM " + handler + ")";
+                            cmd = dll.Length > 0 ? dll : L.T("(componente COM ") + handler + ")";
                             exe = dll;
                             company = Company(dll);
                         }
@@ -128,7 +129,7 @@ public static class ContextMenuService
                             var first = RegistryPath.SafeSubKeyNames(subShell)
                                 .Select(n => { using var sc = subShell!.OpenSubKey(n + "\\command"); return RegistryPath.ReadString(sc, ""); })
                                 .FirstOrDefault(c => c.Length > 0) ?? "";
-                            cmd = first.Length > 0 ? "(submenu) " + first : "(submenu)";
+                            cmd = first.Length > 0 ? L.T("(submenu) ") + first : "(submenu)";
                             if (first.Length > 0) (exe, company, _) = StartupService.Inspect(first);
                         }
                         else if (cmd.Length > 0) (exe, company, _) = StartupService.Inspect(cmd);
@@ -209,22 +210,22 @@ public static class ContextMenuService
                 foreach (var key in item.Keys)
                 {
                     using var k = RegistryPath.Open(key, writable: true);
-                    if (k is null) return "chave não encontrada: " + key;
+                    if (k is null) return L.T("chave não encontrada: ") + key;
                     if (enabled) k.DeleteValue("LegacyDisable", false);
                     else k.SetValue("LegacyDisable", "", RegistryValueKind.String);
                 }
                 return null;
             }
             using var b = RegistryPath.Open(BlockedKey, writable: true) ?? Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", true);
-            if (b is null) return "não foi possível abrir a lista Blocked";
+            if (b is null) return L.T("não foi possível abrir a lista Blocked");
             if (enabled) b.DeleteValue(item.Clsid, false);
             else b.SetValue(item.Clsid, item.Name, RegistryValueKind.String);
             using var hb = RegistryPath.Open(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", writable: true);
             if (enabled) hb?.DeleteValue(item.Clsid, false);
             return null;
         }
-        catch (UnauthorizedAccessException) { return "acesso negado (execute como administrador)"; }
-        catch (System.Security.SecurityException) { return "acesso negado (execute como administrador)"; }
+        catch (UnauthorizedAccessException) { return L.T("acesso negado (execute como administrador)"); }
+        catch (System.Security.SecurityException) { return L.T("acesso negado (execute como administrador)"); }
         catch (Exception ex) { return ex.Message; }
     }
 
@@ -256,7 +257,7 @@ public sealed class BrowserExtension : ObservableObject
     public string ManagerUrl { get; init; } = "";
 
     public bool InstalledTwice { get; set; }
-    public string StateText => IsEnabled ? "Ativa" : "Desativada";
+    public string StateText => IsEnabled ? L.T("Ativa") : L.T("Desativada");
     public string RiskText => RiskyPermissions.Count == 0 ? "" : string.Join(" • ", RiskyPermissions);
     public bool HasRisk => RiskyPermissions.Count > 0;
     public string Where => Browser + (Profile.Length > 0 ? " • " + Profile : "");
@@ -270,22 +271,22 @@ public static class BrowserExtensionsService
 
     private static readonly Dictionary<string, string> RiskLabels = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["<all_urls>"] = "lê e altera todos os sites",
-        ["*://*/*"] = "lê e altera todos os sites",
-        ["http://*/*"] = "lê e altera todos os sites",
-        ["https://*/*"] = "lê e altera todos os sites",
-        ["webRequest"] = "intercepta o tráfego",
-        ["webRequestBlocking"] = "intercepta o tráfego",
-        ["declarativeNetRequest"] = "bloqueia ou redireciona requisições",
+        ["<all_urls>"] = L.T("lê e altera todos os sites"),
+        ["*://*/*"] = L.T("lê e altera todos os sites"),
+        ["http://*/*"] = L.T("lê e altera todos os sites"),
+        ["https://*/*"] = L.T("lê e altera todos os sites"),
+        ["webRequest"] = L.T("intercepta o tráfego"),
+        ["webRequestBlocking"] = L.T("intercepta o tráfego"),
+        ["declarativeNetRequest"] = L.T("bloqueia ou redireciona requisições"),
         ["proxy"] = "controla o proxy",
-        ["debugger"] = "acesso de depuração",
+        ["debugger"] = L.T("acesso de depuração"),
         ["nativeMessaging"] = "conversa com programas do PC",
-        ["management"] = "gerencia outras extensões",
+        ["management"] = L.T("gerencia outras extensões"),
         ["cookies"] = "acessa cookies",
-        ["history"] = "lê o histórico",
-        ["clipboardRead"] = "lê a área de transferência",
+        ["history"] = L.T("lê o histórico"),
+        ["clipboardRead"] = L.T("lê a área de transferência"),
         ["downloads"] = "gerencia downloads",
-        ["privacy"] = "altera configurações de privacidade",
+        ["privacy"] = L.T("altera configurações de privacidade"),
     };
 
     public static Task<List<BrowserExtension>> LoadAsync() => Task.Run(Load);
@@ -384,26 +385,26 @@ public static class BrowserExtensionsService
                             || updateUrl.Contains("extension-updates.opera.com", StringComparison.OrdinalIgnoreCase);
             var source = location switch
             {
-                4 => "Instalada manualmente (descompactada)",
-                3 or 2 or 6 => "Instalada por um programa do PC",
-                7 or 9 => "Instalada por política",
-                8 => "Carregada pela linha de comando",
+                4 => L.T("Instalada manualmente (descompactada)"),
+                3 or 2 or 6 => L.T("Instalada por um programa do PC"),
+                7 or 9 => L.T("Instalada por política"),
+                8 => L.T("Carregada pela linha de comando"),
                 _ => updateUrl.Contains("clients2.google.com", StringComparison.OrdinalIgnoreCase) ? "Chrome Web Store"
                     : updateUrl.Contains("edge.microsoft.com", StringComparison.OrdinalIgnoreCase) ? "Loja do Edge"
                     : updateUrl.Contains("opera.com", StringComparison.OrdinalIgnoreCase) ? "Loja do Opera"
-                    : "Fora da loja"
+                    : L.T("Fora da loja")
             };
             var perms = new List<string>();
             foreach (var key in new[] { "permissions", "host_permissions", "optional_permissions" })
                 if (m.TryGetProperty(key, out var arr) && arr.ValueKind == JsonValueKind.Array)
                     foreach (var p in arr.EnumerateArray())
-                        if (p.ValueKind == JsonValueKind.String && RiskLabels.TryGetValue(p.GetString() ?? "", out var label) && !perms.Contains(label) && key != "optional_permissions")
+                        if (p.ValueKind == JsonValueKind.String && RiskLabels.TryGetValue(p.GetString() ?? "", out var riskLabel) && L.T(riskLabel) is var label && !perms.Contains(label) && key != "optional_permissions")
                             perms.Add(label);
             if (m.TryGetProperty("content_scripts", out var cs) && cs.ValueKind == JsonValueKind.Array)
                 foreach (var c in cs.EnumerateArray())
                     if (c.TryGetProperty("matches", out var mt) && mt.ValueKind == JsonValueKind.Array && mt.EnumerateArray().Any(x => x.GetString() is "<all_urls>" or "*://*/*" or "http://*/*" or "https://*/*")
-                        && !perms.Contains("lê e altera todos os sites"))
-                        perms.Add("lê e altera todos os sites");
+                        && !perms.Contains(L.T("lê e altera todos os sites")))
+                        perms.Add(L.T("lê e altera todos os sites"));
 
             yield return new BrowserExtension
             {
@@ -451,13 +452,13 @@ public static class BrowserExtensionsService
                 if (Path_(a, "userPermissions", "permissions") is { ValueKind: JsonValueKind.Array } pa)
                     foreach (var x in pa.EnumerateArray()) if (RiskLabels.TryGetValue(x.GetString() ?? "", out var l) && !perms.Contains(l)) perms.Add(l);
                 if (Path_(a, "userPermissions", "origins") is { ValueKind: JsonValueKind.Array } oa && oa.EnumerateArray().Any(x => x.GetString() is "<all_urls>" or "*://*/*"))
-                    perms.Add("lê e altera todos os sites");
+                    perms.Add(L.T("lê e altera todos os sites"));
                 var signed = Str(a, "signedState") is var ss && ss.Length > 0 || (a.TryGetProperty("signedState", out var sv) && sv.ValueKind == JsonValueKind.Number && sv.GetInt32() > 0);
                 yield return new BrowserExtension
                 {
                     Browser = "Firefox", Profile = Path.GetFileName(p).Split('.').Last(), ProfileDir = p, Id = Str(a, "id"), Name = name, Version = Str(a, "version"),
                     Description = Path_(a, "defaultLocale", "description") is { ValueKind: JsonValueKind.String } d ? d.GetString() ?? "" : "",
-                    IsEnabled = active, FromStore = signed, InstallSource = signed ? "addons.mozilla.org" : "Fora da loja", RiskyPermissions = perms,
+                    IsEnabled = active, FromStore = signed, InstallSource = signed ? "addons.mozilla.org" : L.T("Fora da loja"), RiskyPermissions = perms,
                     BrowserExe = "firefox.exe", ManagerUrl = "about:addons"
                 };
             }

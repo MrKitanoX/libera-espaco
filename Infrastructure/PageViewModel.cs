@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using LiberaEspaco.Services;
 
 namespace LiberaEspaco.Infrastructure;
@@ -67,11 +67,11 @@ public abstract class PageViewModel : ObservableObject
         BusyText = text;
         Progress = -1;
         try { await work(_cts.Token); }
-        catch (OperationCanceledException) { Status("Operação cancelada."); }
+        catch (OperationCanceledException) { Status(L.T("Operação cancelada.")); }
         catch (Exception ex)
         {
             Log.Error("Falha em " + GetType().Name, ex);
-            Status("Erro: " + ex.Message);
+            Status(L.T("Erro: ") + ex.Message);
         }
         finally
         {

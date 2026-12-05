@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -94,11 +94,11 @@ public sealed class BackupItemVm : ObservableObject
 
     public string KindText => Entry.Kind switch
     {
-        BackupKinds.Registry => "Registro",
-        BackupKinds.Service => "Serviço",
-        BackupKinds.Task => "Tarefa agendada",
-        BackupKinds.Recycled => "Na Lixeira",
-        BackupKinds.Deleted => "Apagado (sem backup)",
+        BackupKinds.Registry => L.T("Registro"),
+        BackupKinds.Service => L.T("Serviço"),
+        BackupKinds.Task => L.T("Tarefa agendada"),
+        BackupKinds.Recycled => L.T("Na Lixeira"),
+        BackupKinds.Deleted => L.T("Apagado (sem backup)"),
         _ => Entry.Kind
     };
 
@@ -113,7 +113,7 @@ public sealed class BackupSessionVm : ObservableObject
     public List<BackupItemVm> Items { get; init; } = [];
     public bool IsLegacy { get; init; }
 
-    public string DateText => Created.ToString("dd/MM/yyyy HH:mm");
+    public string DateText => Created.ToString(L.T("dd/MM/yyyy HH:mm"));
     public string Summary
     {
         get
@@ -122,14 +122,14 @@ public sealed class BackupSessionVm : ObservableObject
             void P(string kind, string sing, string plur)
             {
                 var n = Items.Count(i => i.Entry.Kind == kind);
-                if (n > 0) parts.Add(n + " " + (n == 1 ? sing : plur));
+                if (n > 0) parts.Add(n + " " + L.T(n == 1 ? sing : plur));
             }
             P(BackupKinds.Registry, "chave de registro", "chaves de registro");
-            P(BackupKinds.Service, "serviço", "serviços");
+            P(BackupKinds.Service, L.T("serviço"), L.T("serviços"));
             P(BackupKinds.Task, "tarefa", "tarefas");
             P(BackupKinds.Recycled, "item na Lixeira", "itens na Lixeira");
             P(BackupKinds.Deleted, "item apagado", "itens apagados");
-            return parts.Count == 0 ? "vazio" : string.Join(" • ", parts);
+            return parts.Count == 0 ? L.T("vazio") : string.Join(" • ", parts);
         }
     }
 }
@@ -191,16 +191,16 @@ public static class BackupService
             {
                 var text = ReadRegText(full);
                 var dn = DisplayNameRx.Match(text);
-                if (label.Length == 0 && dn.Success) label = dn.Groups[1].Value.Replace("\\\\", "\\") + "  (entrada de desinstalação)";
+                if (label.Length == 0 && dn.Success) label = dn.Groups[1].Value.Replace("\\\\", "\\") + L.T("  (entrada de desinstalação)");
                 var loc = InstallLocationRx.Match(text);
                 if (loc.Success)
                 {
                     var path = loc.Groups[1].Value.Replace("\\\\", "\\");
-                    if (path.Length > 0 && !Directory.Exists(path) && !File.Exists(path)) hint = "A pasta do programa não existe mais: restaurar criaria uma entrada sem programa.";
+                    if (path.Length > 0 && !Directory.Exists(path) && !File.Exists(path)) hint = L.T("A pasta do programa não existe mais: restaurar criaria uma entrada sem programa.");
                 }
-                if (RegistryPath.Exists(e.Target) && e.Target.Contains("\\Uninstall\\", StringComparison.OrdinalIgnoreCase)) hint = "Já existe no registro.";
+                if (RegistryPath.Exists(e.Target) && e.Target.Contains("\\Uninstall\\", StringComparison.OrdinalIgnoreCase)) hint = L.T("Já existe no registro.");
             }
-            if (e.Kind == BackupKinds.Task && label.Length == 0) label = "Tarefa " + e.Target;
+            if (e.Kind == BackupKinds.Task && label.Length == 0) label = L.T("Tarefa ") + e.Target;
             items.Add(new BackupItemVm
             {
                 Entry = new BackupEntry { Kind = e.Kind, Target = e.Target, File = e.File, Label = label },
@@ -242,21 +242,21 @@ public static class BackupService
                 case BackupKinds.Registry:
                 case BackupKinds.Service:
                 {
-                    if (!File.Exists(item.FullFile)) return (false, "arquivo de backup não encontrado");
+                    if (!File.Exists(item.FullFile)) return (false, L.T("arquivo de backup não encontrado"));
                     var (code, output) = ProcessUtil.Run("reg.exe", "import \"" + item.FullFile + "\"", 60000);
                     if (code != 0) return (false, Clean(output, "reg import retornou " + code));
-                    return (true, e.Kind == BackupKinds.Service ? "Restaurado (o serviço volta a funcionar após reiniciar)" : "Restaurado");
+                    return (true, e.Kind == BackupKinds.Service ? L.T("Restaurado (o serviço volta a funcionar após reiniciar)") : "Restaurado");
                 }
                 case BackupKinds.Task:
                 {
-                    if (!File.Exists(item.FullFile)) return (false, "arquivo de backup não encontrado");
+                    if (!File.Exists(item.FullFile)) return (false, L.T("arquivo de backup não encontrado"));
                     var (code, output) = ProcessUtil.Run("schtasks.exe", "/Create /TN \"" + e.Target + "\" /XML \"" + item.FullFile + "\" /F", 60000);
                     return code == 0 ? (true, "Restaurada") : (false, Clean(output, "schtasks retornou " + code));
                 }
                 case BackupKinds.Recycled:
                     return UndeleteFromRecycleBin(e.Target);
                 default:
-                    return (false, "este item não tem backup");
+                    return (false, L.T("este item não tem backup"));
             }
         }
         catch (Exception ex) { return (false, ex.Message); }
@@ -271,12 +271,12 @@ public static class BackupService
     /// <summary>Procura o item na Lixeira pelo caminho original e executa "Restaurar".</summary>
     private static (bool Ok, string Message) UndeleteFromRecycleBin(string originalPath)
     {
-        if (File.Exists(originalPath) || Directory.Exists(originalPath)) return (true, "Já está no lugar original");
+        if (File.Exists(originalPath) || Directory.Exists(originalPath)) return (true, L.T("Já está no lugar original"));
         var t = Type.GetTypeFromProgID("Shell.Application");
-        if (t is null) return (false, "Shell indisponível");
+        if (t is null) return (false, L.T("Shell indisponível"));
         dynamic shell = Activator.CreateInstance(t)!;
         dynamic bin = shell.Namespace(10);
-        if (bin is null) return (false, "Lixeira indisponível");
+        if (bin is null) return (false, L.T("Lixeira indisponível"));
         var parent = Path.GetDirectoryName(originalPath.TrimEnd('\\')) ?? "";
         var name = Path.GetFileName(originalPath.TrimEnd('\\'));
         foreach (dynamic it in bin.Items())
@@ -293,9 +293,9 @@ public static class BackupService
             if (!itName.Equals(name, StringComparison.OrdinalIgnoreCase) && !itName.Equals(Path.GetFileNameWithoutExtension(name), StringComparison.OrdinalIgnoreCase)) continue;
             try { it.InvokeVerb("undelete"); } catch (Exception ex) { return (false, ex.Message); }
             for (var i = 0; i < 20 && !File.Exists(originalPath) && !Directory.Exists(originalPath); i++) Thread.Sleep(250);
-            return File.Exists(originalPath) || Directory.Exists(originalPath) ? (true, "Restaurado da Lixeira") : (false, "a Lixeira não confirmou a restauração");
+            return File.Exists(originalPath) || Directory.Exists(originalPath) ? (true, L.T("Restaurado da Lixeira")) : (false, L.T("a Lixeira não confirmou a restauração"));
         }
-        return (false, "não está mais na Lixeira");
+        return (false, L.T("não está mais na Lixeira"));
     }
 
     public static void DeleteSession(BackupSessionVm s)

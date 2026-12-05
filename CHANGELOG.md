@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 — 2026-12-04
+
+- Nova página **Início**: espaço livre de cada unidade, alertas com atalhos (disco quase cheio, o que dá para limpar, muitos programas na inicialização, limpeza automática desligada, backups grandes) e o quanto o LiberaEspaço já liberou.
+- Nova página **Configurações**: tema, idioma, avisos de confirmação, exceções, verificação de novas versões, notificações e pasta de dados.
+- **Versão em inglês**: o idioma segue o do Windows ou pode ser escolhido em Configurações. O instalador também ficou em inglês e português.
+- **Tema claro**, além do escuro, ou seguindo o modo do Windows.
+- **Confirmação antes de toda ação** (desinstalar, remover, limpar, mandar para a Lixeira, desativar, restaurar, apagar backups…), cada uma com a opção "Não mostrar este aviso novamente". Os avisos ocultados voltam com um clique em Configurações.
+- **Nunca sugerir**: botão nos resquícios, nas sobras antigas, nos arquivos grandes e nos duplicados para ignorar um item (e tudo dentro dele) em todas as varreduras. A lista de exceções fica em Configurações, onde também dá para adicionar pastas.
+- **Desinstalação em lote**: marque vários programas, desinstale um depois do outro e revise os resquícios de todos juntos, cada um identificado pelo programa de origem.
+- **Aviso de nova versão**: ao abrir, consulta a última release no GitHub (sem enviar dados pessoais; dá para desligar). A versão instalada baixa o instalador, confere o SHA-256 e atualiza; a portable abre a página da release.
+- **Notificação do Windows** quando a limpeza automática agendada termina (pode ser desligada).
+- Página **Sobre** com versão, autoria (MrKitanoX), recursos, compromissos (sem anúncios nem telemetria), links do projeto e informações técnicas.
+- O executável e o instalador passam a identificar MrKitanoX como autor e fabricante.
+- Testes automatizados (xUnit) e GitHub Actions: compilação e testes a cada envio; ao criar uma tag `v*`, os pacotes são gerados e uma release em rascunho é criada.
+- Manifesto do winget em `winget\manifests`.
+- Correção: resquícios mandados para a Lixeira agora aparecem como concluídos na lista, como os removidos.
+
 ## 1.2.0 — 2026-12-01
 
 - Nova página **Sobras antigas**: encontra pastas de programas já desinstalados (AppData, ProgramData e Program Files) que não são modificadas há meses, e atalhos quebrados na Área de trabalho, Menu Iniciar e Inicializar. Antes de oferecer uma pasta, confere programas instalados (inclusive componentes ocultos), jogos da Steam e da Epic, processos, serviços, itens de inicialização, drivers e o fabricante dos executáveis dentro dela; pastas criadas junto com a instalação de outro programa são ignoradas. Pastas com jogos salvos, de editoras de jogos e de LocalLow ficam com confiança baixa e desmarcadas. Tudo vai para a Lixeira e pode ser restaurado em Backups.

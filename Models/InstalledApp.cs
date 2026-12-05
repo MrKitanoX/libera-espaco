@@ -1,4 +1,4 @@
-using System.Windows.Media;
+﻿using System.Windows.Media;
 using LiberaEspaco.Infrastructure;
 
 namespace LiberaEspaco.Models;
@@ -30,6 +30,10 @@ public sealed class InstalledApp : ObservableObject
     public string PackageFullName { get; init; } = "";
     public string PackageFamilyName { get; init; } = "";
 
+    private bool _isChecked;
+    /// <summary>Marcado para a desinstalação em lote.</summary>
+    public bool IsChecked { get => _isChecked; set => Set(ref _isChecked, value); }
+
     private ImageSource? _icon;
     public ImageSource? Icon { get => _icon; set => Set(ref _icon, value); }
 
@@ -58,9 +62,9 @@ public sealed class InstalledApp : ObservableObject
     public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
     public string SizeText => EstimatedSizeBytes > 0 ? Format.Bytes(EstimatedSizeBytes) : "—";
     public string DateText => InstallDate?.ToString("dd/MM/yyyy") ?? "—";
-    public string KindText => Kind == AppKind.StoreApp ? "Microsoft Store" : (Is64Bit ? "Programa (64 bits)" : "Programa (32 bits)");
-    public string ScopeText => Scope == AppScope.Machine ? "Todos os usuários" : "Usuário atual";
-    public string PublisherText => string.IsNullOrWhiteSpace(Publisher) ? "Fabricante desconhecido" : Publisher;
+    public string KindText => Kind == AppKind.StoreApp ? L.T("Microsoft Store") : (Is64Bit ? L.T("Programa (64 bits)") : L.T("Programa (32 bits)"));
+    public string ScopeText => Scope == AppScope.Machine ? L.T("Todos os usuários") : L.T("Usuário atual");
+    public string PublisherText => string.IsNullOrWhiteSpace(Publisher) ? L.T("Fabricante desconhecido") : Publisher;
     public string VersionText => string.IsNullOrWhiteSpace(Version) ? "—" : Version;
     public string SearchBlob => (Name + " " + Publisher + " " + Version + " " + PackageName).ToLowerInvariant();
 

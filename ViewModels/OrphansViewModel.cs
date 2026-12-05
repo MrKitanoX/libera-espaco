@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
@@ -21,12 +21,18 @@ public sealed class OrphansViewModel : PageViewModel
         SelectNoneCommand = new RelayCommand(() => { foreach (var i in Items) i.IsSelected = false; });
         DeleteCommand = new RelayCommand(() => _ = DeleteAsync(), () => !IsBusy && Pending.Any(i => i.IsSelected));
         OpenCommand = new RelayCommand(p => { if (p is OrphanItem i) ProcessUtil.OpenFolder(i.Path); });
+        NeverSuggestCommand = new RelayCommand(p =>
+        {
+            if (p is not OrphanItem i || !ExclusionPrompt.Confirm(i.Path, "orphans")) return;
+            Items.Remove(i);
+            UpdateSelection();
+        }, p => p is OrphanItem && !IsBusy);
         GoogleCommand = new RelayCommand(p =>
         {
             if (p is not OrphanItem i) return;
             var q = i.Kind == OrphanKind.BrokenShortcut
                 ? "\"" + Path.GetFileNameWithoutExtension(i.Path) + "\" programa"
-                : "pasta \"" + i.Name + "\" em " + i.Area + " o que é pode apagar";
+                : L.T("pasta \"") + i.Name + L.T("\" em ") + i.Area + L.T(" o que é pode apagar");
             ProcessUtil.GoogleSearch(q);
         });
     }
@@ -37,7 +43,7 @@ public sealed class OrphansViewModel : PageViewModel
 
     public IReadOnlyList<KeyValuePair<int, string>> AgeOptions { get; } =
     [
-        new(90, "Sem alteração há 3 meses"), new(180, "Sem alteração há 6 meses"), new(365, "Sem alteração há 1 ano"), new(730, "Sem alteração há 2 anos"),
+        new(90, L.T("Sem alteração há 3 meses")), new(180, L.T("Sem alteração há 6 meses")), new(365, L.T("Sem alteração há 1 ano")), new(730, L.T("Sem alteração há 2 anos")),
     ];
 
     private KeyValuePair<int, string> _minAge;
@@ -58,9 +64,10 @@ public sealed class OrphansViewModel : PageViewModel
     public RelayCommand SelectNoneCommand { get; }
     public RelayCommand DeleteCommand { get; }
     public RelayCommand OpenCommand { get; }
+    public RelayCommand NeverSuggestCommand { get; }
     public RelayCommand GoogleCommand { get; }
 
-    private string _summary = "Procura pastas deixadas por programas que você já desinstalou e atalhos que apontam para programas que não existem mais.";
+    private string _summary = L.T("Procura pastas deixadas por programas que você já desinstalou e atalhos que apontam para programas que não existem mais.");
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
 
     private string _selectionText = "";
@@ -72,7 +79,7 @@ public sealed class OrphansViewModel : PageViewModel
     private void UpdateSelection()
     {
         var sel = Pending.Where(i => i.IsSelected).ToList();
-        SelectionText = sel.Count == 0 ? "Nenhum item selecionado" : sel.Count + (sel.Count == 1 ? " item selecionado • " : " itens selecionados • ") + Format.Bytes(sel.Sum(i => i.Size));
+        SelectionText = sel.Count == 0 ? L.T("Nenhum item selecionado") : sel.Count + (sel.Count == 1 ? L.T(" item selecionado • ") : L.T(" itens selecionados • ")) + Format.Bytes(sel.Sum(i => i.Size));
         RelayCommand.Refresh();
     }
 
@@ -80,7 +87,7 @@ public sealed class OrphansViewModel : PageViewModel
 
     private async Task ScanAsync()
     {
-        await RunBusyAsync("Montando a lista do que está em uso…", async ct =>
+        await RunBusyAsync(L.T("Montando a lista do que está em uso…"), async ct =>
         {
             var items = await OrphanService.ScanAsync(MinAge.Key, AppData, ProgramData, ProgramFiles, Shortcuts, TextProgress(), ct);
             Items.Clear();
@@ -92,11 +99,11 @@ public sealed class OrphansViewModel : PageViewModel
             Scanned = true;
             var bytes = items.Sum(i => i.Size);
             Summary = items.Count == 0
-                ? "Nenhuma sobra encontrada com esse prazo. Tudo o que está nessas pastas pertence a algum programa ou foi usado recentemente."
-                : items.Count + (items.Count == 1 ? " sobra encontrada" : " sobras encontradas") + (bytes > 0 ? " • " + Format.Bytes(bytes) : "") +
-                  ". Confira antes de remover: programas portáteis e jogos sem instalador também não aparecem em Programas.";
+                ? L.T("Nenhuma sobra encontrada com esse prazo. Tudo o que está nessas pastas pertence a algum programa ou foi usado recentemente.")
+                : items.Count + (items.Count == 1 ? L.T(" sobra encontrada") : L.T(" sobras encontradas")) + (bytes > 0 ? " • " + Format.Bytes(bytes) : "") +
+                  L.T(". Confira antes de remover: programas portáteis e jogos sem instalador também não aparecem em Programas.");
             UpdateSelection();
-            Status("Sobras antigas: " + items.Count + " itens (" + Format.Bytes(bytes) + ").");
+            Status(L.T("Sobras antigas: ") + items.Count + L.T(" itens (") + Format.Bytes(bytes) + ").");
         });
     }
 
@@ -104,16 +111,16 @@ public sealed class OrphansViewModel : PageViewModel
     {
         var sel = Pending.Where(i => i.IsSelected).ToList();
         if (sel.Count == 0) return;
-        if (!RecycleHelper.Confirm("Remover sobras antigas", sel.Select(i => (i.Path, i.Size)).ToList(), sel.Count == 1 ? "item" : "itens")) return;
-        await RunBusyAsync("Movendo para a Lixeira…", ct => Task.Run(() =>
+        if (!RecycleHelper.Confirm("orphans.recycle", L.T("Remover sobras antigas"), sel.Select(i => (i.Path, i.Size)).ToList(), sel.Count == 1 ? "item" : "itens")) return;
+        await RunBusyAsync(L.T("Movendo para a Lixeira…"), ct => Task.Run(() =>
         {
             var (ok, bytes, failed) = RecycleHelper.Send(sel.Select(i => (i.Path, i.Size, (Action<bool, string>)((done, msg) => Ui(() =>
             {
                 i.Status = msg;
                 i.Failed = !done;
                 i.IsSelected = false;
-            })))), "Sobras antigas");
-            Status(ok + " sobras movidas para a Lixeira (" + Format.Bytes(bytes) + ")" + (failed > 0 ? ", " + failed + " falharam." : "."));
+            })))), L.T("Sobras antigas"));
+            Status(ok + L.T(" sobras movidas para a Lixeira (") + Format.Bytes(bytes) + ")" + (failed > 0 ? ", " + failed + L.T(" falharam.") : "."));
         }, ct));
         UpdateSelection();
     }

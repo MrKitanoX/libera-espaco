@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.RegularExpressions;
 using LiberaEspaco.Models;
 using Microsoft.Win32;
@@ -213,15 +213,15 @@ public sealed class LeftoverScanner
         DropSharedGuids();
         Log.Info("Tokens de busca para '" + _app.Name + "': fortes=[" + string.Join(", ", _strong) + "] médios=[" + string.Join(", ", _medium) + "] fracos=[" + string.Join(", ", _weak) + "] exes=[" + string.Join(", ", _exeNames) + "] caminhos=[" + string.Join(", ", _pathHints) + "]");
 
-        Step("Verificando pastas de instalação…", AddInstallLocations);
-        Step("Varrendo Program Files, ProgramData e AppData…", ScanFileSystem);
-        Step("Varrendo atalhos (Área de trabalho, Menu Iniciar, Inicializar)…", ScanShortcuts);
+        Step(L.T("Verificando pastas de instalação…"), AddInstallLocations);
+        Step(L.T("Varrendo Program Files, ProgramData e AppData…"), ScanFileSystem);
+        Step(L.T("Varrendo atalhos (Área de trabalho, Menu Iniciar, Inicializar)…"), ScanShortcuts);
         Step("Varrendo o registro (Software, Classes, App Paths, Run)…", ScanRegistry);
-        Step("Varrendo registros COM (CLSID)…", ScanComServers);
-        Step("Varrendo serviços do Windows…", ScanServices);
-        Step("Varrendo tarefas agendadas…", ScanScheduledTasks);
-        Step("Verificando variável de ambiente PATH…", ScanPathVariable);
-        Step("Calculando tamanhos…", ComputeSizes);
+        Step(L.T("Varrendo registros COM (CLSID)…"), ScanComServers);
+        Step(L.T("Varrendo serviços do Windows…"), ScanServices);
+        Step(L.T("Varrendo tarefas agendadas…"), ScanScheduledTasks);
+        Step(L.T("Verificando variável de ambiente PATH…"), ScanPathVariable);
+        Step(L.T("Calculando tamanhos…"), ComputeSizes);
 
         return Finalize();
     }
@@ -467,7 +467,7 @@ public sealed class LeftoverScanner
         if (string.IsNullOrWhiteSpace(rawName)) return null;
         var lower = rawName.ToLowerInvariant();
         foreach (var g in _guids)
-            if (lower.Contains(g)) return (Confidence.High, "Contém o código do produto " + _app.ProductCode);
+            if (lower.Contains(g)) return (Confidence.High, L.T("Contém o código do produto ") + _app.ProductCode);
 
         var n = Norm(rawName);
         if (n.Length < 3 || ProtectedNames.Contains(n)) return null;
@@ -475,26 +475,26 @@ public sealed class LeftoverScanner
 
         foreach (var s in _strong)
         {
-            if (n == s || ns == s.Replace(" ", "")) return (Confidence.High, "Nome idêntico ao do programa (\"" + s + "\")");
+            if (n == s || ns == s.Replace(" ", "")) return (Confidence.High, L.T("Nome idêntico ao do programa (\"") + s + "\")");
         }
         // nome de OUTRO programa instalado ("Zumbi App" quando o alvo é "Zumbi Cast"): não é deste
         if (IsOtherProgramName(n, ns)) return null;
         if (_exeNames.Contains(lower) || _exeNames.Contains(lower + ".exe"))
-            return (Confidence.High, "Nome do executável do programa");
+            return (Confidence.High, L.T("Nome do executável do programa"));
         if (_nameOnlyExes.Contains(lower) || _nameOnlyExes.Contains(lower + ".exe"))
-            return (Confidence.Medium, "Nome de um executável da pasta de instalação");
+            return (Confidence.Medium, L.T("Nome de um executável da pasta de instalação"));
 
         if (_medium.Contains(n) || _medium.Contains(ns)) return (Confidence.Medium, "Nome corresponde a \"" + n + "\"");
 
         foreach (var s in _strong)
         {
             var compact = s.Replace(" ", "");
-            if (compact.Length >= 5 && ns.Contains(compact)) return (Confidence.Low, "Nome contém \"" + s + "\"");
+            if (compact.Length >= 5 && ns.Contains(compact)) return (Confidence.Low, L.T("Nome contém \"") + s + "\"");
         }
         var words = n.Split(' ');
         if (words.Length <= 4)
             foreach (var w in words)
-                if (_medium.Contains(w)) return (Confidence.Low, "Nome contém a palavra \"" + w + "\"");
+                if (_medium.Contains(w)) return (Confidence.Low, L.T("Nome contém a palavra \"") + w + "\"");
 
         return null;
     }
@@ -562,17 +562,17 @@ public sealed class LeftoverScanner
     {
         var install = NormalizePath(_app.InstallLocation);
         if (install.Length > 0 && Directory.Exists(install) && IsUsefulHint(install))
-            Add(LeftoverKind.Folder, install, Confidence.High, "Pasta de instalação registrada pelo programa");
+            Add(LeftoverKind.Folder, install, Confidence.High, L.T("Pasta de instalação registrada pelo programa"));
 
         foreach (var hint in _pathHints)
             if (Directory.Exists(hint) && !hint.Equals(install, StringComparison.OrdinalIgnoreCase)
                 && !hint.StartsWith(Temp, StringComparison.OrdinalIgnoreCase))
-                Add(LeftoverKind.Folder, hint, Confidence.High, "Pasta do desinstalador/executável do programa");
+                Add(LeftoverKind.Folder, hint, Confidence.High, L.T("Pasta do desinstalador/executável do programa"));
 
         if (_app.Kind == AppKind.StoreApp && _app.PackageFamilyName.Length > 0)
         {
             var pkg = Path.Combine(LocalAppData, "Packages", _app.PackageFamilyName);
-            if (Directory.Exists(pkg)) Add(LeftoverKind.Folder, pkg, Confidence.High, "Dados locais do pacote da Microsoft Store");
+            if (Directory.Exists(pkg)) Add(LeftoverKind.Folder, pkg, Confidence.High, L.T("Dados locais do pacote da Microsoft Store"));
         }
     }
 
@@ -688,12 +688,12 @@ public sealed class LeftoverScanner
             var m = MatchName(isDir ? Path.GetFileName(child) : Path.GetFileNameWithoutExtension(child));
             if (m is null) continue;
             matched++;
-            Add(isDir ? LeftoverKind.Folder : LeftoverKind.File, child, Cap(m.Value.Conf, cap), m.Value.Reason + " (dentro da pasta do fabricante)");
+            Add(isDir ? LeftoverKind.Folder : LeftoverKind.File, child, Cap(m.Value.Conf, cap), m.Value.Reason + L.T(" (dentro da pasta do fabricante)"));
         }
         if (children.Count == 0)
-            Add(LeftoverKind.Folder, publisherDir, Confidence.Low, "Pasta vazia com o nome do fabricante");
+            Add(LeftoverKind.Folder, publisherDir, Confidence.Low, L.T("Pasta vazia com o nome do fabricante"));
         else if (matched > 0 && matched == children.Count)
-            Add(LeftoverKind.Folder, publisherDir, Confidence.Low, "Pasta do fabricante ficará vazia após a remoção");
+            Add(LeftoverKind.Folder, publisherDir, Confidence.Low, L.T("Pasta do fabricante ficará vazia após a remoção"));
     }
 
     // ------------------------------------------------------------------------------------------------ shortcuts
@@ -744,8 +744,8 @@ public sealed class LeftoverScanner
             var m = MatchName(Path.GetFileNameWithoutExtension(file));
             if (m is not null) { Add(LeftoverKind.Shortcut, file, m.Value.Conf, m.Value.Reason); continue; }
             if (target.Length == 0) continue;
-            if (ContainsPathHint(target, out _)) Add(LeftoverKind.Shortcut, file, Confidence.High, "Atalho aponta para a pasta do programa");
-            else if (ContainsExeName(target, out var exe)) Add(LeftoverKind.Shortcut, file, Confidence.High, "Atalho aponta para " + exe);
+            if (ContainsPathHint(target, out _)) Add(LeftoverKind.Shortcut, file, Confidence.High, L.T("Atalho aponta para a pasta do programa"));
+            else if (ContainsExeName(target, out var exe)) Add(LeftoverKind.Shortcut, file, Confidence.High, L.T("Atalho aponta para ") + exe);
         }
 
         foreach (var sub in SafeDirs(dir))
@@ -754,7 +754,7 @@ public sealed class LeftoverScanner
             var m = MatchName(name);
             if (m is not null && depth >= 0 && !IsProtectedPath(sub))
             {
-                Add(LeftoverKind.Folder, sub, m.Value.Conf, m.Value.Reason + " (pasta do Menu Iniciar)");
+                Add(LeftoverKind.Folder, sub, m.Value.Conf, m.Value.Reason + L.T(" (pasta do Menu Iniciar)"));
                 continue;
             }
             ScanShortcutDir(sub, shell, depth + 1);
@@ -809,7 +809,7 @@ public sealed class LeftoverScanner
                 using var ck = k!.OpenSubKey(child);
                 var dn = RegistryPath.ReadString(ck, "DisplayName");
                 if (dn.Length > 0 && Norm(dn) == Norm(_app.Name))
-                    Add(LeftoverKind.RegistryKey, full, Confidence.High, "Entrada de desinstalação com o mesmo nome");
+                    Add(LeftoverKind.RegistryKey, full, Confidence.High, L.T("Entrada de desinstalação com o mesmo nome"));
                 else
                 {
                     var m = MatchName(child);
@@ -856,7 +856,7 @@ public sealed class LeftoverScanner
                      HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Run", HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce",
                      HKLM + @"\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", HKLM + @"\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce",
                  })
-            ScanValues(root, Confidence.High, Confidence.Medium, nameMatchCap: Confidence.Medium, label: "Inicialização automática");
+            ScanValues(root, Confidence.High, Confidence.Medium, nameMatchCap: Confidence.Medium, label: L.T("Inicialização automática"));
 
         foreach (var root in new[]
                  {
@@ -866,7 +866,7 @@ public sealed class LeftoverScanner
                      HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
                      HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32",
                  })
-            ScanValues(root, Confidence.Low, Confidence.Low, nameMatchCap: Confidence.Low, label: "Estado de inicialização (Gerenciador de Tarefas)");
+            ScanValues(root, Confidence.Low, Confidence.Low, nameMatchCap: Confidence.Low, label: L.T("Estado de inicialização (Gerenciador de Tarefas)"));
 
         // Caches do Explorer / compatibilidade (clutter)
         foreach (var root in new[]
@@ -881,23 +881,23 @@ public sealed class LeftoverScanner
                      HKCU + @"\Software\Microsoft\Windows\CurrentVersion\Search\RecentApps",
                      HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\Folders",
                  })
-            ScanValues(root, Confidence.Low, Confidence.Low, nameMatchCap: null, label: "Cache do Windows referente ao programa", matchValueNames: true);
+            ScanValues(root, Confidence.Low, Confidence.Low, nameMatchCap: null, label: L.T("Cache do Windows referente ao programa"), matchValueNames: true);
 
         // DLLs compartilhadas e firewall
         foreach (var root in new[] { HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\SharedDLLs", HKLM + @"\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\SharedDLLs" })
-            ScanValues(root, Confidence.Medium, Confidence.Medium, nameMatchCap: null, label: "Contador de DLL compartilhada", matchValueNames: true);
+            ScanValues(root, Confidence.Medium, Confidence.Medium, nameMatchCap: null, label: L.T("Contador de DLL compartilhada"), matchValueNames: true);
 
         ScanValues(HKLM + @"\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules",
-            Confidence.Medium, Confidence.Medium, nameMatchCap: null, label: "Regra do Firewall do Windows");
+            Confidence.Medium, Confidence.Medium, nameMatchCap: null, label: L.T("Regra do Firewall do Windows"));
 
         ScanValues(HKLM + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Approved",
-            Confidence.Low, Confidence.Low, nameMatchCap: Confidence.Low, label: "Extensão de shell aprovada", matchData: true);
+            Confidence.Low, Confidence.Low, nameMatchCap: Confidence.Low, label: L.T("Extensão de shell aprovada"), matchData: true);
 
         // Store: container de dados
         if (_app.Kind == AppKind.StoreApp && _app.PackageFamilyName.Length > 0)
         {
             var storage = HKCU + @"\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Storage\" + _app.PackageFamilyName.ToLowerInvariant();
-            if (RegistryPath.Exists(storage)) Add(LeftoverKind.RegistryKey, storage, Confidence.High, "Armazenamento do contêiner do app da Store");
+            if (RegistryPath.Exists(storage)) Add(LeftoverKind.RegistryKey, storage, Confidence.High, L.T("Armazenamento do contêiner do app da Store"));
         }
     }
 
@@ -949,7 +949,7 @@ public sealed class LeftoverScanner
             if (subs.Length == 0 && valueCount == 0)
                 Add(LeftoverKind.RegistryKey, full, Confidence.Low, "Chave vazia com o nome do fabricante");
             else if (matched > 0 && matched == subs.Length && valueCount == 0)
-                Add(LeftoverKind.RegistryKey, full, Confidence.Low, "Chave do fabricante ficará vazia após a remoção");
+                Add(LeftoverKind.RegistryKey, full, Confidence.Low, L.T("Chave do fabricante ficará vazia após a remoção"));
         }
     }
 
@@ -1050,14 +1050,14 @@ public sealed class LeftoverScanner
             if (!isDriverOrService) continue;
 
             if (image.Length > 0 && ContainsPathHint(image, out var hint))
-                Add(LeftoverKind.Service, svc, Confidence.High, "Serviço/driver executa a partir de " + hint + (display.Length > 0 ? " (" + display + ")" : ""));
+                Add(LeftoverKind.Service, svc, Confidence.High, L.T("Serviço/driver executa a partir de ") + hint + (display.Length > 0 ? " (" + display + ")" : ""));
             else if (image.Length > 0 && ContainsExeName(image, out var exe) && !image.Contains(WindowsDir, StringComparison.OrdinalIgnoreCase))
-                Add(LeftoverKind.Service, svc, Confidence.Medium, "Serviço executa " + exe + (display.Length > 0 ? " (" + display + ")" : ""));
+                Add(LeftoverKind.Service, svc, Confidence.Medium, L.T("Serviço executa ") + exe + (display.Length > 0 ? " (" + display + ")" : ""));
             else
             {
                 var m = MatchName(display.Length > 0 ? display : svc) ?? MatchName(svc);
                 if (m is not null && m.Value.Conf != Confidence.Low && !image.Contains("svchost", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(image))
-                    Add(LeftoverKind.Service, svc, Confidence.Medium, "Serviço com nome do programa" + (display.Length > 0 ? " (" + display + ")" : ""));
+                    Add(LeftoverKind.Service, svc, Confidence.Medium, L.T("Serviço com nome do programa") + (display.Length > 0 ? " (" + display + ")" : ""));
             }
         }
     }
@@ -1080,14 +1080,14 @@ public sealed class LeftoverScanner
             try { content = File.ReadAllText(file); } catch { continue; }
 
             if (_pathHints.Count > 0 && ContainsPathHint(content, out var hint))
-                Add(LeftoverKind.ScheduledTask, rel, Confidence.High, "Tarefa executa algo em " + hint);
+                Add(LeftoverKind.ScheduledTask, rel, Confidence.High, L.T("Tarefa executa algo em ") + hint);
             else if (ContainsExeName(content, out var exe))
-                Add(LeftoverKind.ScheduledTask, rel, Confidence.Medium, "Tarefa executa " + exe);
+                Add(LeftoverKind.ScheduledTask, rel, Confidence.Medium, L.T("Tarefa executa ") + exe);
             else
             {
                 var m = MatchName(Path.GetFileName(file));
                 if (m is not null && m.Value.Conf != Confidence.Low && !rel.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(content))
-                    Add(LeftoverKind.ScheduledTask, rel, Confidence.Medium, "Tarefa com o nome do programa");
+                    Add(LeftoverKind.ScheduledTask, rel, Confidence.Medium, L.T("Tarefa com o nome do programa"));
             }
         }
     }
@@ -1111,15 +1111,15 @@ public sealed class LeftoverScanner
             if (taskName.Length == 0) continue;
 
             if (_pathHints.Count > 0 && ContainsPathHint(taskToRun, out var hint))
-                Add(LeftoverKind.ScheduledTask, taskName, Confidence.High, "Tarefa executa algo em " + hint);
+                Add(LeftoverKind.ScheduledTask, taskName, Confidence.High, L.T("Tarefa executa algo em ") + hint);
             else if (ContainsExeName(taskToRun, out var exe))
-                Add(LeftoverKind.ScheduledTask, taskName, Confidence.Medium, "Tarefa executa " + exe);
+                Add(LeftoverKind.ScheduledTask, taskName, Confidence.Medium, L.T("Tarefa executa ") + exe);
             else
             {
                 var leaf = taskName[(taskName.LastIndexOf('\\') + 1)..];
                 var m = MatchName(leaf);
                 if (m is not null && m.Value.Conf != Confidence.Low && !taskName.StartsWith(@"\Microsoft\", StringComparison.OrdinalIgnoreCase) && !PointsToOtherProgram(taskToRun))
-                    Add(LeftoverKind.ScheduledTask, taskName, Confidence.Medium, "Tarefa com o nome do programa");
+                    Add(LeftoverKind.ScheduledTask, taskName, Confidence.Medium, L.T("Tarefa com o nome do programa"));
             }
         }
     }
@@ -1163,7 +1163,7 @@ public sealed class LeftoverScanner
                 foreach (var hint in _pathHints)
                     if (expanded.Equals(hint, StringComparison.OrdinalIgnoreCase) || expanded.StartsWith(hint + "\\", StringComparison.OrdinalIgnoreCase))
                     {
-                        Add(LeftoverKind.PathEntry, seg, Confidence.Medium, "Entrada do PATH aponta para a pasta do programa", key);
+                        Add(LeftoverKind.PathEntry, seg, Confidence.Medium, L.T("Entrada do PATH aponta para a pasta do programa"), key);
                         break;
                     }
             }
@@ -1226,7 +1226,8 @@ public sealed class LeftoverScanner
             return false;
         }
 
-        var result = all.Where(i => !Nested(i)).ToList();
+        // itens que o usuário pediu para nunca sugerir (Configurações > Exceções)
+        var result = all.Where(i => !Nested(i) && !ExclusionService.IsExcluded(i.Path)).ToList();
         foreach (var i in result) i.IsSelected = i.Confidence != Confidence.Low;
 
         return result

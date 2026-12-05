@@ -1,4 +1,4 @@
-using System.Security;
+﻿using System.Security;
 using System.Security.Principal;
 using System.Text;
 using LiberaEspaco.Models;
@@ -11,7 +11,7 @@ public static class ScheduledCleanup
     public const string TaskName = @"\LiberaEspaco\Limpeza automatica";
 
     private static readonly string[] DayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    public static readonly string[] DayLabels = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+    public static readonly string[] DayLabels = [L.T("domingo"), L.T("segunda-feira"), L.T("terça-feira"), L.T("quarta-feira"), L.T("quinta-feira"), L.T("sexta-feira"), L.T("sábado")];
 
     public static bool TaskExists()
     {
@@ -24,18 +24,18 @@ public static class ScheduledCleanup
         var d = Math.Clamp(s.Day, 0, 6);
         var when = s.Frequency switch
         {
-            "daily" => "todos os dias",
-            "monthly" => "todo dia " + Math.Clamp(s.Day, 1, 28) + " do mês",
-            _ => (d is 0 or 6 ? "todo " : "toda ") + DayLabels[d]
+            "daily" => L.T("todos os dias"),
+            "monthly" => L.T("todo dia ") + Math.Clamp(s.Day, 1, 28) + L.T(" do mês"),
+            _ => (d is 0 or 6 ? L.T("todo ") : L.T("toda ")) + DayLabels[d]
         };
-        return when + " às " + s.Time;
+        return when + L.T(" às ") + s.Time;
     }
 
     /// <summary>Cria (ou substitui) a tarefa. Retorna mensagem de erro, ou null em caso de sucesso.</summary>
     public static string? CreateTask(ScheduleSettings s)
     {
         var exe = Environment.ProcessPath ?? "";
-        if (exe.Length == 0 || !File.Exists(exe)) return "não foi possível localizar o executável";
+        if (exe.Length == 0 || !File.Exists(exe)) return L.T("não foi possível localizar o executável");
         if (!TimeSpan.TryParse(s.Time, out var time)) time = new TimeSpan(12, 0, 0);
 
         var start = DateTime.Today.Add(time);
@@ -109,12 +109,16 @@ public static class ScheduledCleanup
         }
 
         var r = await CleanupService.CleanAsync(categories, null, CancellationToken.None);
-        var summary = Format.Bytes(r.BytesFreed) + " liberados, " + r.FilesDeleted + " arquivos apagados" + (r.FilesSkipped > 0 ? ", " + r.FilesSkipped + " em uso pulados" : "");
+        var summary = Format.Bytes(r.BytesFreed) + L.T(" liberados, ") + r.FilesDeleted + L.T(" arquivos apagados") + (r.FilesSkipped > 0 ? ", " + r.FilesSkipped + L.T(" em uso pulados") : "");
         sb.AppendLine("Resultado: " + summary);
         s.LastRun = DateTime.Now;
         s.LastResult = summary;
-        SettingsService.Save();
+        SettingsService.AddCleaned(r.BytesFreed);
         Log.Info("Limpeza automática: " + summary);
+        if (SettingsService.Current.NotifyAutoClean)
+            await Native.TrayNotification.ShowAsync(L.T("Limpeza automática concluída"),
+                L.F("{0} liberados ({1} arquivos apagados).", Format.Bytes(r.BytesFreed), r.FilesDeleted) +
+                (r.FilesSkipped > 0 ? " " + L.P(r.FilesSkipped, "{0} arquivo em uso foi pulado.", "{0} arquivos em uso foram pulados.") : ""));
         return sb.ToString();
     }
 }

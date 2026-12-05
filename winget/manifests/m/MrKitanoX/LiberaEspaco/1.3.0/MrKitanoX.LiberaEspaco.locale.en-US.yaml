@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.6.0.schema.json
+
+PackageIdentifier: MrKitanoX.LiberaEspaco
+PackageVersion: 1.3.0
+PackageLocale: en-US
+Publisher: MrKitanoX
+PublisherUrl: https://github.com/MrKitanoX
+PublisherSupportUrl: https://github.com/MrKitanoX/libera-espaco/issues
+Author: MrKitanoX
+PackageName: LiberaEspaço
+PackageUrl: https://github.com/MrKitanoX/libera-espaco
+License: GPL-2.0
+LicenseUrl: https://github.com/MrKitanoX/libera-espaco/blob/main/LICENSE
+Copyright: © 2026 MrKitanoX
+ShortDescription: Uninstaller, cleaner and optimizer for Windows 10/11.
+Description: |-
+  Uninstalls programs and deep-scans their leftovers (folders, AppData, shortcuts, registry, services, scheduled tasks
+  and PATH), cleans temporary files and caches, shows what uses your disk, finds duplicate and forgotten files,
+  controls what starts with Windows, updates programs through winget and tidies the right-click menu. Everything
+  removed is backed up and can be restored. Available in English and Portuguese.
+Tags:
+- uninstaller
+- cleaner
+- disk-space
+- duplicates
+- startup
+- registry
+- open-source
+ReleaseNotesUrl: https://github.com/MrKitanoX/libera-espaco/releases/tag/v1.3.0
+ManifestType: locale
+ManifestVersion: 1.6.0

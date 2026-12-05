@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Models;
@@ -35,8 +35,8 @@ public sealed class DiskNode : ObservableObject
     public double PercentOfParent => Parent is null || Parent.Size <= 0 ? 100 : Size * 100.0 / Parent.Size;
     public string SizeText => Format.Bytes(Size);
     public string PercentText => PercentOfParent >= 0.1 ? PercentOfParent.ToString("0.0") + "%" : "<0,1%";
-    public string Detail => IsAggregate ? "arquivos menores desta pasta"
-        : IsDirectory ? FileCount.ToString("N0") + " arquivos" + (FolderCount > 0 ? " • " + FolderCount.ToString("N0") + " pastas" : "")
+    public string Detail => IsAggregate ? L.T("arquivos menores desta pasta")
+        : IsDirectory ? FileCount.ToString("N0") + L.T(" arquivos") + (FolderCount > 0 ? " • " + FolderCount.ToString("N0") + L.T(" pastas") : "")
         : Modified.ToString("dd/MM/yyyy");
     public string Glyph => IsAggregate ? "\uE8B7" : IsDirectory ? "\uE8B7" : FileKinds.Glyph(Name);
     public bool CanOpen => IsDirectory && !IsAggregate && Children.Count > 0;
@@ -76,14 +76,14 @@ public static class FileKinds
 
     public static string KindText(string kind) => kind switch
     {
-        "video" => "Vídeo",
-        "audio" => "Áudio",
-        "image" => "Imagem",
-        "archive" => "Compactado",
-        "diskimage" => "Imagem de disco",
-        "installer" => "Instalador",
-        "document" => "Documento",
-        _ => "Outro"
+        "video" => L.T("Vídeo"),
+        "audio" => L.T("Áudio"),
+        "image" => L.T("Imagem"),
+        "archive" => L.T("Compactado"),
+        "diskimage" => L.T("Imagem de disco"),
+        "installer" => L.T("Instalador"),
+        "document" => L.T("Documento"),
+        _ => L.T("Outro")
     };
 
     public static string Glyph(string name) => Kind(name) switch
@@ -206,7 +206,7 @@ public static class DiskService
         node.Children.AddRange(dirNodes);
         node.Children.AddRange(kept);
         if (rest.Count > 0)
-            node.Children.Add(new DiskNode { Name = rest.Count.ToString("N0") + " outros arquivos", IsAggregate = true, Size = rest.Sum(r => r.Size), FileCount = rest.Count, Parent = node });
+            node.Children.Add(new DiskNode { Name = rest.Count.ToString("N0") + L.T(" outros arquivos"), IsAggregate = true, Size = rest.Sum(r => r.Size), FileCount = rest.Count, Parent = node });
         node.Children.Sort((a, b) => b.Size.CompareTo(a.Size));
     }
 
@@ -246,9 +246,9 @@ public sealed class FileHit : ObservableObject
         {
             var days = (DateTime.Now - Modified).TotalDays;
             if (days < 1) return "hoje";
-            if (days < 60) return (int)days + " dias";
-            if (days < 730) return (int)(days / 30) + " meses";
-            return (int)(days / 365) + " anos";
+            if (days < 60) return (int)days + L.T(" dias");
+            if (days < 730) return (int)(days / 30) + L.T(" meses");
+            return (int)(days / 365) + L.T(" anos");
         }
     }
 
@@ -280,7 +280,7 @@ public static class LargeFilesService
             {
                 ct.ThrowIfCancellationRequested();
                 var dir = stack.Pop();
-                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase)) continue;
+                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || ExclusionService.IsExcluded(dir)) continue;
                 IEnumerable<FileSystemInfo> entries;
                 try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList(); }
                 catch { continue; }
@@ -289,11 +289,11 @@ public static class LargeFilesService
                     if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                     if (e is DirectoryInfo d) { stack.Push(d.FullName); continue; }
                     if (e is not FileInfo f) continue;
-                    if ((++count & 4095) == 0) progress?.Report("Procurando… " + count.ToString("N0") + " arquivos verificados");
+                    if ((++count & 4095) == 0) progress?.Report(L.T("Procurando… ") + count.ToString("N0") + L.T(" arquivos verificados"));
                     if (FileKinds.IsCloudPlaceholder(f.Attributes)) continue;
                     long len;
                     try { len = f.Length; } catch { continue; }
-                    if (len < minBytes) continue;
+                    if (len < minBytes || ExclusionService.IsExcluded(f.FullName)) continue;
                     DateTime mod;
                     try { mod = f.LastWriteTime; } catch { continue; }
                     if (minAgeDays > 0 && mod > cutoff) continue;
@@ -316,7 +316,7 @@ public sealed class DuplicateFile : ObservableObject
     public string Name => System.IO.Path.GetFileName(Path);
     public string Folder => System.IO.Path.GetDirectoryName(Path) ?? "";
     public DateTime Modified { get; init; }
-    public string ModifiedText => Modified.ToString("dd/MM/yyyy HH:mm");
+    public string ModifiedText => Modified.ToString(L.T("dd/MM/yyyy HH:mm"));
 
     private bool _isSelected;
     public bool IsSelected { get => _isSelected; set { if (Set(ref _isSelected, value)) Group.Changed(); } }
@@ -336,9 +336,9 @@ public sealed class DuplicateGroup : ObservableObject
     public event Action? SelectionChanged;
 
     public long Recoverable => Size * Math.Max(0, Files.Count - 1);
-    public string Header => Files.Count + " cópias de \"" + (Files.FirstOrDefault()?.Name ?? "") + "\" • " + Format.Bytes(Size) + " cada • " + Format.Bytes(Recoverable) + " recuperáveis";
+    public string Header => Files.Count + L.T(" cópias de \"") + (Files.FirstOrDefault()?.Name ?? "") + "\" • " + Format.Bytes(Size) + L.T(" cada • ") + Format.Bytes(Recoverable) + L.T(" recuperáveis");
     public bool AllSelected => Files.Count > 0 && Files.All(f => f.IsSelected);
-    public string Warning => AllSelected ? "Todas as cópias estão marcadas: este grupo será ignorado para não perder o arquivo." : "";
+    public string Warning => AllSelected ? L.T("Todas as cópias estão marcadas: este grupo será ignorado para não perder o arquivo.") : "";
 
     internal void Changed()
     {
@@ -424,7 +424,7 @@ public static class DuplicateService
             {
                 ct.ThrowIfCancellationRequested();
                 var dir = stack.Pop();
-                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase)) continue;
+                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || ExclusionService.IsExcluded(dir)) continue;
                 List<FileSystemInfo> entries;
                 try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList(); }
                 catch { continue; }
@@ -442,8 +442,8 @@ public static class DuplicateService
                     if (e is not FileInfo f || FileKinds.IsCloudPlaceholder(a)) continue;
                     long len;
                     try { len = f.Length; } catch { continue; }
-                    if (len < Math.Max(1, minBytes) || !seen.Add(f.FullName)) continue;
-                    if ((++listed & 2047) == 0) progress?.Report(("Listando arquivos… " + listed.ToString("N0"), -1));
+                    if (len < Math.Max(1, minBytes) || !seen.Add(f.FullName) || ExclusionService.IsExcluded(f.FullName)) continue;
+                    if ((++listed & 2047) == 0) progress?.Report((L.T("Listando arquivos… ") + listed.ToString("N0"), -1));
                     if (!bySize.TryGetValue(len, out var l)) bySize[len] = l = [];
                     l.Add((f.FullName, f.LastWriteTime));
                 }
@@ -473,7 +473,7 @@ public static class DuplicateService
             foreach (var f in unique)
             {
                 processed++;
-                if ((processed & 31) == 0) progress?.Report(("Comparando conteúdo… " + processed.ToString("N0") + " de " + totalCandidates.ToString("N0"), processed * 100.0 / totalCandidates));
+                if ((processed & 31) == 0) progress?.Report((L.T("Comparando conteúdo… ") + processed.ToString("N0") + L.T(" de ") + totalCandidates.ToString("N0"), processed * 100.0 / totalCandidates));
                 try
                 {
                     var hp = HashOf(f.Path, partial: true, ct);

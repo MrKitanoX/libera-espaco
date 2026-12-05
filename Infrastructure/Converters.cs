@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -59,9 +59,9 @@ public sealed class ConfidenceToTextConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
-        Confidence.High => "Alta",
-        Confidence.Medium => "Média",
-        _ => "Baixa"
+        Confidence.High => L.T("Alta"),
+        Confidence.Medium => L.T("Média"),
+        _ => L.T("Baixa")
     };
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }

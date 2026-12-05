@@ -1,6 +1,7 @@
-<UserControl x:Class="LiberaEspaco.Views.Pages.UpdatesPage"
+﻿<UserControl x:Class="LiberaEspaco.Views.Pages.UpdatesPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
     <Grid>
         <Grid.RowDefinitions>
@@ -11,8 +12,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="20,6,20,10">
-            <TextBlock Text="Atualizações de programas" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="Usa o winget, o gerenciador de pacotes oficial da Microsoft, para encontrar e instalar versões novas dos seus programas." Style="{StaticResource PageSubtitle}"/>
+            <TextBlock Text="{l:T 'Atualizações de programas'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T 'Usa o winget, o gerenciador de pacotes oficial da Microsoft, para encontrar e instalar versões novas dos seus programas.'}" Style="{StaticResource PageSubtitle}"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="20,0,20,10">
@@ -20,11 +21,11 @@
                 <Button Style="{StaticResource AccentButton}" Command="{Binding CheckCommand}" AutomationProperties.Name="Procurar atualizações">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
-                        <TextBlock Text="Procurar atualizações" Foreground="White"/>
+                        <TextBlock Text="{l:T 'Procurar atualizações'}" Foreground="White"/>
                     </StackPanel>
                 </Button>
-                <ToggleButton Style="{StaticResource SwitchToggle}" Content="Incluir programas de versão desconhecida" IsChecked="{Binding IncludeUnknown}" Margin="16,0,0,0"
-                              ToolTip="Alguns programas não informam a versão instalada; o winget pode reinstalá-los na versão mais nova"/>
+                <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Incluir programas de versão desconhecida'}" IsChecked="{Binding IncludeUnknown}" Margin="16,0,0,0"
+                              ToolTip="{l:T 'Alguns programas não informam a versão instalada; o winget pode reinstalá-los na versão mais nova'}"/>
             </StackPanel>
             <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
@@ -47,7 +48,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                         <Border Style="{StaticResource Badge}" Visibility="{Binding ExplicitOnly, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="fixado (atualize só se quiser)"/>
+                                            <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'fixado (atualize só se quiser)'}"/>
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Text="{Binding Id}" Style="{StaticResource Dim}" FontSize="11" FontFamily="Cascadia Mono, Consolas"/>
@@ -58,9 +59,9 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding VersionText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="Ver o que mudou (Google)"
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="{l:T 'Ver o que mudou (Google)'}"
                                             Command="{Binding DataContext.GoogleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Content="Atualizar" Padding="12,4" MinHeight="28" Margin="4,0,0,0"
+                                    <Button Content="{l:T 'Atualizar'}" Padding="12,4" MinHeight="28" Margin="4,0,0,0"
                                             Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 </StackPanel>
                             </Grid>
@@ -71,32 +72,32 @@
                 <!-- winget ausente -->
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding WingetMissing, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource WarnBrush}"/>
-                    <TextBlock Text="O winget não está instalado" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Ele vem no Instalador de Aplicativo da Microsoft Store." Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,12"/>
-                    <Button Content="Abrir na Microsoft Store" Command="{Binding InstallWingetCommand}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{l:T 'O winget não está instalado'}" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{l:T 'Ele vem no Instalador de Aplicativo da Microsoft Store.'}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,12"/>
+                    <Button Content="{l:T 'Abrir na Microsoft Store'}" Command="{Binding InstallWingetCommand}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- termos das fontes -->
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Visibility="{Binding NeedsAgreement, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="&#xE8F1;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource AccentHoverBrush}"/>
-                    <TextBlock Text="O winget pede que você aceite os termos da fonte de pacotes" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"
+                    <TextBlock Text="{l:T 'O winget pede que você aceite os termos da fonte de pacotes'}" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"
                                TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center"/>
-                    <TextBlock Text="É um aviso da Microsoft que aparece uma única vez. Ao continuar, o LiberaEspaço aceita esses termos em seu nome." Style="{StaticResource Dim}"
+                    <TextBlock Text="{l:T 'É um aviso da Microsoft que aparece uma única vez. Ao continuar, o LiberaEspaço aceita esses termos em seu nome.'}" Style="{StaticResource Dim}"
                                HorizontalAlignment="Center" Margin="0,6,0,12" TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center"/>
-                    <Button Style="{StaticResource AccentButton}" Content="Aceitar e procurar" Command="{Binding AcceptAndCheckCommand}" HorizontalAlignment="Center"/>
+                    <Button Style="{StaticResource AccentButton}" Content="{l:T 'Aceitar e procurar'}" Command="{Binding AcceptAndCheckCommand}" HorizontalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <Grid Grid.Row="3" Margin="20,12,20,14">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource GhostButton}" Content="Marcar tudo" Command="{Binding SelectAllCommand}"/>
-                <Button Style="{StaticResource GhostButton}" Content="Desmarcar tudo" Command="{Binding SelectNoneCommand}"/>
+                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar tudo'}" Command="{Binding SelectAllCommand}"/>
+                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
             </StackPanel>
             <Button Style="{StaticResource AccentButton}" Command="{Binding UpdateSelectedCommand}" HorizontalAlignment="Right" MinWidth="210" MinHeight="40" AutomationProperties.Name="Atualizar selecionados">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                    <TextBlock Text="Atualizar selecionados" Foreground="White"/>
+                    <TextBlock Text="{l:T 'Atualizar selecionados'}" Foreground="White"/>
                 </StackPanel>
             </Button>
         </Grid>

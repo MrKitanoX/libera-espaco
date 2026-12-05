@@ -9,7 +9,7 @@
 #endif
 #define MyAppName "LiberaEspaço"
 #define MyAppExeName "LiberaEspaco.exe"
-#define MyAppPublisher "LiberaEspaço"
+#define MyAppPublisher "MrKitanoX"
 #define MyAppURL "https://github.com/MrKitanoX/libera-espaco"
 #define SourceDir "..\publish"
 
@@ -22,6 +22,9 @@ AppPublisher={#MyAppPublisher}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 VersionInfoVersion={#MyAppVersion}
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoCopyright=© 2026 {#MyAppPublisher}
+AppCopyright=© 2026 {#MyAppPublisher}
 DefaultDirName={autopf}\LiberaEspaco
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -44,15 +47,22 @@ RestartApplications=no
 MinVersion=10.0
 
 [Languages]
+; o idioma segue o do Windows: português no Windows em português; nos demais, o primeiro da lista (inglês)
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [CustomMessages]
 brazilianportuguese.DesktopIcon=Criar atalho na área de trabalho
 brazilianportuguese.LaunchNow=Abrir o {#MyAppName} agora
+brazilianportuguese.Options=Opções:
 brazilianportuguese.RemoveData=Remover também os logs e os backups de registro (%LOCALAPPDATA%\LiberaEspaco)?%n%nOs backups .reg permitem restaurar chaves apagadas pelo programa.
+english.DesktopIcon=Create a desktop shortcut
+english.LaunchNow=Open {#MyAppName} now
+english.Options=Options:
+english.RemoveData=Also remove the logs and registry backups (%LOCALAPPDATA%\LiberaEspaco)?%n%nThe .reg backups let you restore keys deleted by the program.
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "Opções:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Options}"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion

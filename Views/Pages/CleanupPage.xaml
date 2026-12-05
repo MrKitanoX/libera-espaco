@@ -1,6 +1,7 @@
-<UserControl x:Class="LiberaEspaco.Views.Pages.CleanupPage"
+﻿<UserControl x:Class="LiberaEspaco.Views.Pages.CleanupPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
     <Grid>
         <Grid.RowDefinitions>
@@ -15,22 +16,22 @@
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.ColumnSpan="2" Margin="20,6,20,10">
-            <TextBlock Text="Liberar espaço" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T 'Liberar espaço'}" Style="{StaticResource PageTitle}"/>
             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitle}"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="20,0,12,8">
             <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource GhostButton}" Content="Seleção recomendada" Command="{Binding SelectDefaultCommand}"/>
-                <Button Style="{StaticResource GhostButton}" Content="Marcar tudo" Command="{Binding SelectAllCommand}"/>
-                <Button Style="{StaticResource GhostButton}" Content="Desmarcar tudo" Command="{Binding SelectNoneCommand}"/>
+                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Seleção recomendada'}" Command="{Binding SelectDefaultCommand}"/>
+                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar tudo'}" Command="{Binding SelectAllCommand}"/>
+                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Ellipse Style="{StaticResource Spinner}" Width="16" Height="16" StrokeThickness="2.5" Margin="0,0,8,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
                 <Button Style="{StaticResource GhostButton}" Command="{Binding RescanCommand}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" Foreground="{StaticResource TextDimBrush}"/>
-                        <TextBlock Text="Analisar novamente" Foreground="{StaticResource TextDimBrush}"/>
+                        <TextBlock Text="{l:T 'Analisar novamente'}" Foreground="{StaticResource TextDimBrush}"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -67,7 +68,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
                                     <Border Style="{StaticResource Badge}" Background="{StaticResource DangerSoftBrush}" Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                                        <TextBlock Style="{StaticResource BadgeText}" Text="requer administrador" Foreground="{StaticResource DangerBrush}"/>
+                                        <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'requer administrador'}" Foreground="{StaticResource DangerBrush}"/>
                                     </Border>
                                 </StackPanel>
                                 <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0"/>
@@ -86,33 +87,33 @@
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE823;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
-                        <TextBlock Text="Limpeza automática" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                        <TextBlock Text="{l:T 'Limpeza automática'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
                     </StackPanel>
-                    <TextBlock Text="Uma tarefa do Windows roda a limpeza escolhida no horário marcado, sem abrir a janela. Se o PC estiver desligado no horário, ela roda assim que possível."
+                    <TextBlock Text="{l:T 'Uma tarefa do Windows roda a limpeza escolhida no horário marcado, sem abrir a janela. Se o PC estiver desligado no horário, ela roda assim que possível.'}"
                                Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"/>
 
-                    <ToggleButton Style="{StaticResource SwitchToggle}" Content="Ativar limpeza automática" IsChecked="{Binding ScheduleEnabled}" Margin="0,16,0,0" AutomationProperties.Name="Ativar limpeza automática"/>
+                    <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Ativar limpeza automática'}" IsChecked="{Binding ScheduleEnabled}" Margin="0,16,0,0" AutomationProperties.Name="Ativar limpeza automática"/>
 
-                    <TextBlock Text="FREQUÊNCIA" Style="{StaticResource Label}" Margin="0,14,0,4"/>
+                    <TextBlock Text="{l:T 'FREQUÊNCIA'}" Style="{StaticResource Label}" Margin="0,14,0,4"/>
                     <ComboBox ItemsSource="{Binding Frequencies}" SelectedItem="{Binding Frequency}" DisplayMemberPath="Value"/>
-                    <TextBlock Text="DIA" Style="{StaticResource Label}" Margin="0,10,0,4" Visibility="{Binding IsWeekly, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{l:T 'DIA'}" Style="{StaticResource Label}" Margin="0,10,0,4" Visibility="{Binding IsWeekly, Converter={StaticResource BoolToVis}}"/>
                     <ComboBox ItemsSource="{Binding WeekDays}" SelectedItem="{Binding WeekDay}" DisplayMemberPath="Value" Visibility="{Binding IsWeekly, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock Text="DIA DO MÊS" Style="{StaticResource Label}" Margin="0,10,0,4" Visibility="{Binding IsMonthly, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{l:T 'DIA DO MÊS'}" Style="{StaticResource Label}" Margin="0,10,0,4" Visibility="{Binding IsMonthly, Converter={StaticResource BoolToVis}}"/>
                     <ComboBox ItemsSource="{Binding MonthDays}" SelectedItem="{Binding MonthDay}" DisplayMemberPath="Value" Visibility="{Binding IsMonthly, Converter={StaticResource BoolToVis}}"/>
-                    <TextBlock Text="HORÁRIO" Style="{StaticResource Label}" Margin="0,10,0,4"/>
+                    <TextBlock Text="{l:T 'HORÁRIO'}" Style="{StaticResource Label}" Margin="0,10,0,4"/>
                     <ComboBox ItemsSource="{Binding Times}" SelectedItem="{Binding Time}" MaxDropDownHeight="260"/>
 
-                    <TextBlock Text="CATEGORIAS" Style="{StaticResource Label}" Margin="0,14,0,4"/>
+                    <TextBlock Text="{l:T 'CATEGORIAS'}" Style="{StaticResource Label}" Margin="0,14,0,4"/>
                     <TextBlock Text="{Binding ScheduleCategoriesText}" FontSize="12" TextWrapping="Wrap" TextTrimming="None"/>
-                    <Button Style="{StaticResource GhostButton}" Content="Usar a seleção atual da lista" Command="{Binding UseSelectionForScheduleCommand}" HorizontalAlignment="Left" Margin="-10,4,0,0"/>
+                    <Button Style="{StaticResource GhostButton}" Content="{l:T 'Usar a seleção atual da lista'}" Command="{Binding UseSelectionForScheduleCommand}" HorizontalAlignment="Left" Margin="-10,4,0,0"/>
 
                     <Button Style="{StaticResource AccentButton}" Command="{Binding SaveScheduleCommand}" Margin="0,14,0,0" AutomationProperties.Name="Salvar agendamento">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
-                            <TextBlock Text="Salvar agendamento" Foreground="White"/>
+                            <TextBlock Text="{l:T 'Salvar agendamento'}" Foreground="White"/>
                         </StackPanel>
                     </Button>
-                    <TextBlock Text="Alterações não salvas" Foreground="{StaticResource WarnBrush}" FontSize="11.5" Margin="0,6,0,0" Visibility="{Binding ScheduleDirty, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{l:T 'Alterações não salvas'}" Foreground="{StaticResource WarnBrush}" FontSize="11.5" Margin="0,6,0,0" Visibility="{Binding ScheduleDirty, Converter={StaticResource BoolToVis}}"/>
                     <Border Style="{StaticResource InsetCard}" Padding="12,10" Margin="0,12,0,0">
                         <TextBlock Text="{Binding ScheduleStatus}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None"/>
                     </Border>
@@ -130,7 +131,7 @@
             <Button Style="{StaticResource AccentButton}" Command="{Binding CleanCommand}" HorizontalAlignment="Right" MinWidth="210" MinHeight="40" AutomationProperties.Name="Limpar selecionados">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xEA99;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                    <TextBlock Text="Limpar selecionados" Foreground="White"/>
+                    <TextBlock Text="{l:T 'Limpar selecionados'}" Foreground="White"/>
                 </StackPanel>
             </Button>
         </Grid>

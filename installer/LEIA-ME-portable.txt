@@ -13,8 +13,9 @@ Arquivos desta pasta
   LEIA-ME.txt        este arquivo
 
 O que ele faz
-  • Programas: desinstala pelo desinstalador oficial e varre os resquícios em pastas, AppData, atalhos,
-    registro, serviços, tarefas agendadas e PATH. Remove à força entradas quebradas.
+  • Início: espaço das unidades, alertas com atalhos e o total já liberado.
+  • Programas: desinstala pelo desinstalador oficial (um ou vários em lote) e varre os resquícios em pastas,
+    AppData, atalhos, registro, serviços, tarefas agendadas e PATH. Remove à força entradas quebradas.
   • Sobras antigas: pastas de programas já desinstalados que não são usadas há meses, e atalhos quebrados.
   • Liberar espaço: temporários, caches de navegadores e aplicativos, privacidade, componentes do Windows
     (Windows.old, WinSxS, Otimização de Entrega, pontos de restauração antigos) e limpeza automática agendada.
@@ -23,6 +24,8 @@ O que ele faz
   • Atualizações de programas pelo winget.
   • Menu do botão direito e extensões dos navegadores.
   • Pesquisa no Google para programas, resquícios, itens de inicialização e extensões.
+  • Configurações: tema claro ou escuro, português ou inglês, avisos, exceções ("nunca sugerir"),
+    aviso de nova versão e notificações.
 
 Segurança
   • Arquivos e pastas removidos vão para a Lixeira sempre que possível.
@@ -30,6 +33,7 @@ Segurança
   • Entradas e pastas de outros programas instalados nunca são oferecidas para remoção.
   • Itens de confiança baixa vêm desmarcados: confira antes de marcar.
   • Crie um ponto de restauração pelo botão do programa antes de mudanças grandes.
+  • Toda ação pede confirmação antes; os avisos ocultados voltam em Configurações.
 
 Observação: a limpeza automática agendada usa o caminho atual do LiberaEspaco.exe. Se mover a pasta
 portable, salve o agendamento de novo.

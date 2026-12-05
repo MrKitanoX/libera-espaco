@@ -34,6 +34,43 @@ public static class Diagnostics
                     }
                     break;
                 }
+                case "notify":
+                {
+                    // --diag notify "título" "texto"
+                    await Native.TrayNotification.ShowAsync(Arg(args, 0).Length > 0 ? Arg(args, 0) : "LiberaEspaço", Arg(args, 1).Length > 0 ? Arg(args, 1) : "Teste de notificação.", 6);
+                    sb.AppendLine("Notificação enviada.");
+                    break;
+                }
+                case "update-check":
+                {
+                    // --diag update-check [versão atual fingida]
+                    if (Arg(args, 0).Length > 0) UpdateCheckService.FakeCurrentVersion = Arg(args, 0);
+                    var (r, error) = await UpdateCheckService.GetLatestAsync(CancellationToken.None);
+                    sb.AppendLine("Versão atual: " + UpdateCheckService.CurrentVersion + " | instalada pelo setup: " + UpdateCheckService.IsInstalledCopy);
+                    if (r is null) { sb.AppendLine("Erro: " + error); break; }
+                    sb.AppendLine("Última release: " + r.Version + " (" + r.Tag + ") " + r.Name);
+                    sb.AppendLine("Mais nova que a atual: " + UpdateCheckService.IsNewer(r.Version, UpdateCheckService.CurrentVersion));
+                    sb.AppendLine("Página: " + r.PageUrl);
+                    sb.AppendLine("Setup: " + (r.SetupUrl ?? "(nenhum)") + " | " + r.SetupSize + " bytes");
+                    sb.AppendLine("SHA256SUMS: " + (r.SumsUrl ?? "(nenhum)"));
+                    break;
+                }
+                case "update-download":
+                {
+                    // baixa e confere o setup da última release (não executa)
+                    var (r, error) = await UpdateCheckService.GetLatestAsync(CancellationToken.None);
+                    if (r is null) { sb.AppendLine("Erro: " + error); break; }
+                    var file = await UpdateCheckService.DownloadSetupAsync(r, null, CancellationToken.None);
+                    sb.AppendLine("Baixado e conferido: " + file + " (" + new FileInfo(file).Length + " bytes)");
+                    break;
+                }
+                case "exclusions":
+                {
+                    // --diag exclusions <caminho>…: diz se cada caminho está coberto por uma exceção
+                    foreach (var e in ExclusionService.List()) sb.AppendLine("Exceção: " + e.Path + " (" + e.Source + ")");
+                    foreach (var a in args) sb.AppendLine((ExclusionService.IsExcluded(a) ? "EXCLUÍDO: " : "sugerível: ") + a);
+                    break;
+                }
                 default:
                     await DiagnosticsExtra.RunAsync(module, args, sb);
                     break;

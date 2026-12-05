@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using LiberaEspaco.Infrastructure;
@@ -35,10 +35,10 @@ public sealed class OrphanItem : ObservableObject
     public string Glyph => Kind == OrphanKind.BrokenShortcut ? "" : "";
     public string KindText => Kind switch
     {
-        OrphanKind.EmptyFolder => "Pasta vazia",
-        OrphanKind.BrokenShortcut => "Atalho quebrado",
-        OrphanKind.ShortcutFolder => "Pasta de atalhos quebrados",
-        _ => "Pasta sem programa"
+        OrphanKind.EmptyFolder => L.T("Pasta vazia"),
+        OrphanKind.BrokenShortcut => L.T("Atalho quebrado"),
+        OrphanKind.ShortcutFolder => L.T("Pasta de atalhos quebrados"),
+        _ => L.T("Pasta sem programa")
     };
     public string ActivityText
     {
@@ -46,8 +46,8 @@ public sealed class OrphanItem : ObservableObject
         {
             if (LastActivity == DateTime.MinValue) return "";
             var days = (DateTime.Now - LastActivity).TotalDays;
-            var age = days < 60 ? (int)days + " dias" : days < 730 ? (int)(days / 30) + " meses" : (int)(days / 365) + " anos";
-            return "sem alteração há " + age + " (" + LastActivity.ToString("dd/MM/yyyy") + ")";
+            var age = days < 60 ? (int)days + L.T(" dias") : days < 730 ? (int)(days / 30) + L.T(" meses") : (int)(days / 365) + L.T(" anos");
+            return L.T("sem alteração há ") + age + " (" + LastActivity.ToString("dd/MM/yyyy") + ")";
         }
     }
 }
@@ -141,13 +141,13 @@ public sealed class OrphanService
             var name = System.IO.Path.GetFileName(dir.TrimEnd('\\'));
             string verdict;
             if (SystemFolders.Contains(name)) verdict = "pasta do sistema/compartilhada";
-            else if (s.OwnedByPath(dir, out var why)) verdict = "caminho " + why;
-            else if (s.OwnedByName(name, out var token)) verdict = "nome casa com \"" + token + "\"";
-            else if (s.CreatedWithInstall(dir, out var prog)) verdict = "criada junto com " + prog;
+            else if (s.OwnedByPath(dir, out var why)) verdict = L.T("caminho ") + why;
+            else if (s.OwnedByName(name, out var token)) verdict = L.T("nome casa com \"") + token + "\"";
+            else if (s.CreatedWithInstall(dir, out var prog)) verdict = L.T("criada junto com ") + prog;
             else
             {
                 var st = s.Inspect(dir);
-                verdict = st.Newest > s._cutoff ? "usada recentemente (" + st.Newest.ToString("dd/MM/yyyy") + ")"
+                verdict = st.Newest > s._cutoff ? L.T("usada recentemente (") + st.Newest.ToString("dd/MM/yyyy") + ")"
                     : s.OwnedByBinaries(st.Binaries, out var b) ? b : "SOBRA";
             }
             sb.AppendLine(dir + " => " + verdict);
@@ -215,7 +215,7 @@ public sealed class OrphanService
 
     private async Task BuildIndexAsync()
     {
-        _progress?.Report("Lendo os programas instalados…");
+        _progress?.Report(L.T("Lendo os programas instalados…"));
         var programs = InstalledAppsService.GetPrograms();
         foreach (var a in programs)
         {
@@ -238,13 +238,13 @@ public sealed class OrphanService
         }
         _ct.ThrowIfCancellationRequested();
 
-        _progress?.Report("Lendo componentes ocultos e jogos da Steam e da Epic…");
+        _progress?.Report(L.T("Lendo componentes ocultos e jogos da Steam e da Epic…"));
         ReadAllUninstallKeys();
         ReadSteamLibraries();
         ReadEpicManifests();
         _ct.ThrowIfCancellationRequested();
 
-        _progress?.Report("Lendo os apps da Microsoft Store…");
+        _progress?.Report(L.T("Lendo os apps da Microsoft Store…"));
         foreach (var a in await InstalledAppsService.GetStoreAppsAsync(_ct))
         {
             AddName(a.Name);
@@ -252,7 +252,7 @@ public sealed class OrphanService
             foreach (var part in a.PackageName.Split('.')) if (part.Length >= 4) AddName(part);
         }
 
-        _progress?.Report("Verificando processos, serviços e itens de inicialização…");
+        _progress?.Report(L.T("Verificando processos, serviços e itens de inicialização…"));
         foreach (var p in Process.GetProcesses())
         {
             try
@@ -288,7 +288,7 @@ public sealed class OrphanService
         }
         catch { }
 
-        _progress?.Report("Verificando os drivers instalados…");
+        _progress?.Report(L.T("Verificando os drivers instalados…"));
         var (code, output) = ProcessUtil.Run("powershell.exe",
             "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Get-CimInstance Win32_PnPSignedDriver | Select-Object -ExpandProperty DriverProviderName -Unique\"", 90000);
         if (code == 0)
@@ -424,7 +424,7 @@ public sealed class OrphanService
             if (u.Equals(dir, StringComparison.OrdinalIgnoreCase) || u.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase)
                 || dir.StartsWith(u + "\\", StringComparison.OrdinalIgnoreCase))
             {
-                why = "em uso por " + u;
+                why = L.T("em uso por ") + u;
                 return true;
             }
         }
@@ -437,7 +437,7 @@ public sealed class OrphanService
     {
         match = "";
         var c = Compact(name);
-        if (c.Length < 3) { match = "(nome curto demais)"; return true; } // não dá para afirmar nada
+        if (c.Length < 3) { match = L.T("(nome curto demais)"); return true; } // não dá para afirmar nada
         if (_tokens.Contains(c) || _companies.Contains(c) || _words.Contains(c)) { match = c; return true; }
         // palavras separadas no nome da pasta ("Ghost Recon Data"): cada uma precisa bater inteira
         foreach (var w in Norm(name).Split(' ').Where(w => w.Length >= 4 && !StopWords.Contains(w) && !CommonWords.Contains(w)))
@@ -527,9 +527,9 @@ public sealed class OrphanService
         var roots = new List<(string Path, string Area)>();
         if (appData)
         {
-            roots.Add((LocalAppData, "AppData Local"));
-            roots.Add((RoamingAppData, "AppData Roaming"));
-            roots.Add((LocalLow, "AppData LocalLow"));
+            roots.Add((LocalAppData, L.T("AppData Local")));
+            roots.Add((RoamingAppData, L.T("AppData Roaming")));
+            roots.Add((LocalLow, L.T("AppData LocalLow")));
             roots.Add((System.IO.Path.Combine(LocalAppData, "Programs"), "AppData Local\\Programs"));
         }
         if (programData) roots.Add((ProgramData, "ProgramData"));
@@ -542,7 +542,7 @@ public sealed class OrphanService
         foreach (var (root, area) in roots)
         {
             if (!Directory.Exists(root)) continue;
-            _progress?.Report("Procurando em " + area + "…");
+            _progress?.Report(L.T("Procurando em ") + area + "…");
             List<string> dirs;
             try { dirs = Directory.EnumerateDirectories(root).ToList(); } catch { continue; }
             foreach (var dir in dirs)
@@ -568,29 +568,29 @@ public sealed class OrphanService
                 if (stats.Files == 0)
                 {
                     conf = Confidence.High;
-                    reason = "Pasta vazia, sem programa correspondente";
+                    reason = L.T("Pasta vazia, sem programa correspondente");
                 }
                 else if (gameLike)
                 {
                     conf = Confidence.Low;
                     reason = stats.HasSaves
-                        ? "Parece conter jogos salvos ou perfis: confira antes de apagar"
-                        : "Pode ser de um jogo (Steam, Epic e outros lançadores não registram os jogos no Windows)";
+                        ? L.T("Parece conter jogos salvos ou perfis: confira antes de apagar")
+                        : L.T("Pode ser de um jogo (Steam, Epic e outros lançadores não registram os jogos no Windows)");
                 }
                 else if (area.StartsWith("Program Files", StringComparison.Ordinal) && stats.Binaries.Count > 0)
                 {
                     conf = Confidence.Low;
-                    reason = "Contém programas sem entrada de desinstalação: pode ser componente de outro software";
+                    reason = L.T("Contém programas sem entrada de desinstalação: pode ser componente de outro software");
                 }
                 else if (isGuid)
                 {
                     conf = Confidence.Low;
-                    reason = "Pasta com nome de código (GUID): não dá para saber de qual programa é";
+                    reason = L.T("Pasta com nome de código (GUID): não dá para saber de qual programa é");
                 }
                 else
                 {
                     conf = stats.Newest < DateTime.Now.AddDays(-Math.Max(365, _minAgeDays)) ? Confidence.Medium : Confidence.Low;
-                    reason = "Nenhum programa instalado, processo, serviço ou driver usa esta pasta";
+                    reason = L.T("Nenhum programa instalado, processo, serviço ou driver usa esta pasta");
                 }
                 result.Add(new OrphanItem
                 {
@@ -602,7 +602,7 @@ public sealed class OrphanService
         }
 
         if (shortcuts) result.AddRange(GroupStartMenuFolders(BrokenShortcuts().ToList()));
-        return result.OrderBy(r => r.Area).ThenByDescending(r => r.Size).ToList();
+        return result.Where(r => !ExclusionService.IsExcluded(r.Path)).OrderBy(r => r.Area).ThenByDescending(r => r.Size).ToList();
     }
 
     /// <summary>Pasta do Menu Iniciar que só tem atalhos quebrados: oferece a pasta inteira em vez de deixá-la vazia.</summary>
@@ -623,7 +623,7 @@ public sealed class OrphanService
             yield return new OrphanItem
             {
                 Kind = OrphanKind.ShortcutFolder, Path = dir, Area = "Atalhos", LastActivity = g.Max(b => b.LastActivity),
-                Reason = "Pasta do Menu Iniciar só com atalhos quebrados (" + string.Join(", ", g.Select(b => System.IO.Path.GetFileNameWithoutExtension(b.Path))) + ")",
+                Reason = L.T("Pasta do Menu Iniciar só com atalhos quebrados (") + string.Join(", ", g.Select(b => System.IO.Path.GetFileNameWithoutExtension(b.Path))) + ")",
                 Confidence = Confidence.High, IsSelected = true
             };
         }
@@ -632,7 +632,7 @@ public sealed class OrphanService
 
     private IEnumerable<OrphanItem> BrokenShortcuts()
     {
-        _progress?.Report("Procurando atalhos quebrados…");
+        _progress?.Report(L.T("Procurando atalhos quebrados…"));
         dynamic? shell = null;
         try { var t = Type.GetTypeFromProgID("WScript.Shell"); if (t is not null) shell = Activator.CreateInstance(t); } catch { }
         if (shell is null) yield break;
@@ -666,7 +666,7 @@ public sealed class OrphanService
                 yield return new OrphanItem
                 {
                     Kind = OrphanKind.BrokenShortcut, Path = lnk, Area = area, Target = target, LastActivity = t,
-                    Reason = "Aponta para " + target + ", que não existe mais", Confidence = Confidence.High, IsSelected = true
+                    Reason = L.T("Aponta para ") + target + L.T(", que não existe mais"), Confidence = Confidence.High, IsSelected = true
                 };
             }
         }

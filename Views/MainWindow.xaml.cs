@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using LiberaEspaco.ViewModels;
 
 namespace LiberaEspaco.Views;
@@ -14,7 +14,13 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             var start = App.StartPage?.ToLowerInvariant();
-            if (start is not null && Vm.Pages.ContainsKey(start)) Vm.CurrentKey = start;
+            Vm.CurrentKey = start is not null && Vm.Pages.ContainsKey(start) ? start : "inicio";
+            if (!App.SkipUpdateCheck)
+                _ = Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3));
+                    await Vm.CheckForUpdateAsync(manual: false);
+                });
         };
     }
 

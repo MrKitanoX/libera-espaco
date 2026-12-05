@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using LiberaEspaco.Services;
 using LiberaEspaco.Views;
@@ -13,6 +13,8 @@ public partial class App : Application
     public static string? AutoSelectTarget { get; private set; }
     /// <summary>Página inicial (argumento --page: programas, limpeza, inicializacao, disco, grandes, duplicados, atualizacoes, contexto, backups).</summary>
     public static string? StartPage { get; private set; }
+    /// <summary>--no-update-check: não consulta o GitHub ao abrir (testes).</summary>
+    public static bool SkipUpdateCheck { get; private set; }
 
     private static string? ArgValue(string[] args, string name)
     {
@@ -36,6 +38,9 @@ public partial class App : Application
 
         var args = e.Args;
         var outFile = ArgValue(args, "--out");
+        // --lang e --theme sobrepõem a configuração (usados nos testes)
+        L.Init(ArgValue(args, "--lang") ?? SettingsService.Current.Language);
+        ThemeService.Apply(ArgValue(args, "--theme") ?? SettingsService.Current.Theme);
 
         // ---------------- modos sem interface
         if (HasArg(args, "--auto-clean"))
@@ -70,17 +75,32 @@ public partial class App : Application
         AutoScanTarget = ArgValue(args, "--scan-ui");
         AutoSelectTarget = ArgValue(args, "--select");
         StartPage = ArgValue(args, "--page") ?? (HasArg(args, "--cleanup") ? "limpeza" : null);
+        SkipUpdateCheck = HasArg(args, "--no-update-check");
+        UpdateCheckService.FakeCurrentVersion = ArgValue(args, "--fake-version");
         var window = new MainWindow();
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
     }
 
+    /// <summary>Fecha e abre de novo (tema e idioma só mudam ao reiniciar). Um processo elevado abre o novo já elevado.</summary>
+    public static void Restart()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (exe is null) return;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory });
+            Current.Shutdown();
+        }
+        catch (Exception ex) { Log.Error("Falha ao reiniciar", ex); }
+    }
+
     private async Task RunHeadless(Func<Task<string>> work, string outFile)
     {
         string text;
         try { text = await work(); }
-        catch (Exception ex) { text = "ERRO: " + ex; }
+        catch (Exception ex) { text = L.T("ERRO: ") + ex; }
         try { File.WriteAllText(outFile, text); } catch (Exception ex) { Log.Error("Falha ao gravar " + outFile, ex); }
         Shutdown(0);
     }
@@ -132,7 +152,7 @@ public partial class App : Application
         Log.Error("Erro não tratado na interface", e.Exception);
         MessageBox.Show(
             "Ocorreu um erro inesperado:\n\n" + e.Exception.Message + "\n\nO detalhe foi gravado no log em:\n" + Log.LogDirectory,
-            "LiberaEspaço", MessageBoxButton.OK, MessageBoxImage.Error);
+            L.T("LiberaEspaço"), MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

@@ -1,0 +1,65 @@
+name: Release
+
+# Ao enviar uma tag "v1.3.0": testa, gera instalador + portables + SHA256SUMS.txt com o build-release.ps1
+# e cria uma release em RASCUNHO no GitHub. Revise as notas e clique em "Publish release" para publicar.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check tag matches csproj version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content LiberaEspaco.csproj
+          $version = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          if ($tag -ne $version) { throw "A tag v$tag não bate com a versão $version do LiberaEspaco.csproj" }
+          "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Test
+        run: dotnet test tests/LiberaEspaco.Tests -c Release -nologo
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build release packages
+        shell: pwsh
+        run: ./build-release.ps1
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*
+
+      - name: Create draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # notas: a seção desta versão no CHANGELOG.md (do "## <versão>" até o próximo "## ")
+          $lines = Get-Content CHANGELOG.md -Encoding UTF8
+          $start = ($lines | Select-String -Pattern "^## .*\b$([regex]::Escape($env:VERSION))\b" | Select-Object -First 1).LineNumber
+          $notes = "LiberaEspaço $env:VERSION"
+          if ($start) {
+            $body = @()
+            foreach ($l in $lines[$start..($lines.Count - 1)]) { if ($l -match '^## ') { break }; $body += $l }
+            $notes = ($body -join "`n").Trim()
+          }
+          Set-Content notes.md $notes -Encoding utf8
+          gh release create "${{ github.ref_name }}" (Get-ChildItem dist -File).FullName --draft --title "LiberaEspaço $env:VERSION" --notes-file notes.md

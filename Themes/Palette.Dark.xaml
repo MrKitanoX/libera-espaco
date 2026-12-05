@@ -1,0 +1,47 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Paleta escura. As chaves precisam ser as mesmas nos dois arquivos; os estilos ficam em Styles.xaml. -->
+    <Color x:Key="BgColor">#0D1016</Color>
+    <Color x:Key="SurfaceColor">#151A22</Color>
+    <Color x:Key="Surface2Color">#1C2330</Color>
+    <Color x:Key="Surface3Color">#242D3C</Color>
+    <Color x:Key="BorderColor">#2A3344</Color>
+    <Color x:Key="TextColor">#E8ECF3</Color>
+    <Color x:Key="TextDimColor">#8E99AB</Color>
+    <Color x:Key="AccentColor">#7F6BFF</Color>
+    <Color x:Key="AccentHoverColor">#9484FF</Color>
+    <Color x:Key="DangerColor">#FF5D6F</Color>
+    <Color x:Key="WarnColor">#FFB454</Color>
+    <Color x:Key="OkColor">#3DD68C</Color>
+
+    <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}"/>
+    <SolidColorBrush x:Key="Surface2Brush" Color="{StaticResource Surface2Color}"/>
+    <SolidColorBrush x:Key="Surface3Brush" Color="{StaticResource Surface3Color}"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}"/>
+    <SolidColorBrush x:Key="TextDimBrush" Color="{StaticResource TextDimColor}"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A2650"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#3A1F27"/>
+    <SolidColorBrush x:Key="WarnBrush" Color="{StaticResource WarnColor}"/>
+    <SolidColorBrush x:Key="OkBrush" Color="{StaticResource OkColor}"/>
+    <SolidColorBrush x:Key="HighBrush" Color="{StaticResource DangerColor}"/>
+    <SolidColorBrush x:Key="MediumBrush" Color="{StaticResource WarnColor}"/>
+    <SolidColorBrush x:Key="LowBrush" Color="#6F7B8F"/>
+    <SolidColorBrush x:Key="OverlayBrush" Color="#B30A0D12"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4557"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#4D5A70"/>
+    <SolidColorBrush x:Key="HoverBorderBrush" Color="#3B4760"/>
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#FF7585"/>
+    <SolidColorBrush x:Key="CheckBorderBrush" Color="#4A5670"/>
+    <SolidColorBrush x:Key="InsetBrush" Color="#10151D"/>
+    <SolidColorBrush x:Key="WarnSoftBrush" Color="#2E2616"/>
+    <SolidColorBrush x:Key="OkSoftBrush" Color="#16302A"/>
+    <SolidColorBrush x:Key="ChipBrush" Color="#1A1F2A"/>
+    <SolidColorBrush x:Key="InfoSoftBrush" Color="#1D3550"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#6FA8FF"/>
+
+</ResourceDictionary>

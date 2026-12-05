@@ -4,12 +4,15 @@ Desinstalador, limpador e otimizador para Windows 10/11. Desinstala programas e 
 resquícios** (pastas, AppData, atalhos, registro, serviços, tarefas agendadas e PATH), limpa temporários e caches,
 mostra o que ocupa o disco, encontra arquivos duplicados e esquecidos, controla o que abre com o Windows, atualiza
 programas pelo winget e organiza o menu do botão direito. Tudo que é removido fica com backup e pode ser restaurado.
-Interface escura moderna, sem dependências externas (C# / WPF / .NET 8).
+Interface moderna com tema escuro ou claro, em português ou inglês, sem dependências externas (C# / WPF / .NET 8).
+
+Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
 
 ## Ferramentas
 
 | Página | O que faz |
 |---|---|
+| **Início** | Espaço livre de cada unidade, alertas com atalhos para resolver (disco quase cheio, limpeza disponível, inicialização carregada, limpeza automática desligada, backups grandes) e o total já liberado. |
 | **Programas** | Lista programas (64/32 bits, HKLM e HKCU) e apps da Microsoft Store. Roda o desinstalador oficial (MSI, Inno Setup, NSIS, Squirrel, Store), com modo silencioso opcional, e depois varre os resquícios. "Remover à força" serve para entradas quebradas. Pesquisa no Google para o programa e para cada resquício. |
 | **Sobras antigas** | Procura pastas deixadas por programas já desinstalados em AppData, ProgramData e Program Files, e atalhos que apontam para programas que não existem mais. Uma pasta só é oferecida se nenhum programa instalado, jogo da Steam ou da Epic, processo, serviço, item de inicialização, driver ou componente oculto a usar, e se nada nela mudou dentro do prazo escolhido (6 meses por padrão). Pastas que parecem ter jogos salvos vêm desmarcadas. |
 | **Liberar espaço** | Limpeza por categoria: temporários do usuário e do Windows, cache de navegadores e aplicativos, cache de Internet, miniaturas, relatórios de erro, logs, shaders da GPU, ferramentas de desenvolvimento e Lixeira. Privacidade (histórico, cookies e preenchimento automático) vem desmarcada. Componentes do Windows: cache do Windows Update, Otimização de Entrega, Windows.old, limpeza do WinSxS pelo DISM, pontos de restauração antigos e logs do sistema. Oferece fechar os navegadores abertos antes. |
@@ -33,6 +36,10 @@ Interface escura moderna, sem dependências externas (C# / WPF / .NET 8).
   Códigos de produto compartilhados entre vários programas do mesmo fabricante não contam como evidência.
 - Itens de confiança baixa vêm desmarcados; pastas do sistema e raízes de perfil nunca são oferecidas.
 - Botão para criar ponto de restauração antes de mexer no sistema.
+- **Confirmação antes de toda ação**: cada aviso tem "Não mostrar este aviso novamente"; os avisos ocultados voltam em
+  Configurações > Avisos de confirmação.
+- **Nunca sugerir**: itens marcados assim (e tudo dentro deles) somem de todas as varreduras. A lista fica em
+  Configurações > Exceções.
 
 ## O que a varredura de resquícios cobre
 
@@ -80,22 +87,36 @@ Gerar todos os pacotes em `dist\` (publish self-contained + ReadyToRun, zip port
 
 Use `-SkipInstaller` para pular o Inno Setup. A versão vem do `<Version>` em `LiberaEspaco.csproj`.
 
+Testes automatizados (xUnit; usam uma pasta de dados temporária e nunca tocam nas configurações reais):
+
+```powershell
+dotnet test tests/LiberaEspaco.Tests
+```
+
+No GitHub, `.github/workflows/ci.yml` compila e roda os testes a cada envio. `release.yml` roda ao enviar uma tag
+`v<versão>` igual ao `<Version>` do projeto: testa, gera os pacotes com o `build-release.ps1` e cria uma release em
+**rascunho** com as notas do CHANGELOG, para revisar antes de publicar. O manifesto do winget fica em
+`winget\manifests\m\MrKitanoX\LiberaEspaco\<versão>` (atualize o `InstallerSha256` com o hash do instalador da release).
+
 ## Linha de comando
 
 ```powershell
-LiberaEspaco.exe --page disco                                      # abre numa página (programas, limpeza, disco, grandes, duplicados, inicializacao, atualizacoes, contexto, backups)
+LiberaEspaco.exe --page disco                                      # abre numa página (inicio, programas, sobras, limpeza, disco, grandes, duplicados, inicializacao, atualizacoes, contexto, backups, configuracoes, sobre)
+LiberaEspaco.exe --lang en --theme light                           # idioma (pt, en, system) e tema (dark, light, system) só nesta execução
+LiberaEspaco.exe --no-update-check                                 # não consulta o GitHub ao abrir
 LiberaEspaco.exe --auto-clean                                      # limpeza automática com as categorias salvas (usado pela tarefa agendada)
 LiberaEspaco.exe --auto-clean --dry-run --out resultado.txt        # simula a limpeza automática
 LiberaEspaco.exe --scan "Nome do programa" --out resultado.txt     # varredura de resquícios sem interface
 LiberaEspaco.exe --scan-ui "Nome do programa"                      # abre já com a varredura
-LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnóstico: startup, disk, large, dupes, updates, contextmenu, extensions, cleanup-analyze, backups
+LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnóstico: startup, disk, large, dupes, updates, contextmenu, extensions, cleanup-analyze, backups, update-check, exclusions, notify
 ```
 
 ## Arquivos do app
 
 - Log: `%LocalAppData%\LiberaEspaco\logs\`
 - Backups: `%LocalAppData%\LiberaEspaco\backups\<data> <programa>\` com `manifest.json`, `.reg` e `.xml`
-- Configurações (agendamento, pastas dos duplicados, serviços desativados): `%LocalAppData%\LiberaEspaco\settings.json`
+- Configurações (tema, idioma, avisos ocultados, exceções, agendamento, pastas dos duplicados, serviços desativados,
+  estatísticas): `%LocalAppData%\LiberaEspaco\settings.json`
 
 ## Avisos
 
@@ -103,7 +124,9 @@ LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnósti
 - Revise os itens de confiança **baixa** antes de marcá-los: são nomes parecidos ou pastas de fabricante.
 - Limpar Windows.old impede voltar para a versão anterior do Windows. A limpeza do WinSxS pode levar vários minutos.
 - O Windows só cria um ponto de restauração por 24 horas, por padrão.
+- A única conexão feita pelo app é a consulta à última release no GitHub ao abrir (e o download do instalador, se você
+  pedir). Desligue em Configurações > Atualizações e notificações.
 
 ## Licença
 
-GPL-2.0. Veja o arquivo [LICENSE](LICENSE).
+GPL-2.0. Veja o arquivo [LICENSE](LICENSE). © 2026 MrKitanoX.

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
@@ -14,7 +14,13 @@ public sealed class UpdatesViewModel : PageViewModel
     public UpdatesViewModel()
     {
         CheckCommand = new RelayCommand(() => _ = CheckAsync(false), () => !IsBusy);
-        AcceptAndCheckCommand = new RelayCommand(() => _ = CheckAsync(true), () => !IsBusy);
+        AcceptAndCheckCommand = new RelayCommand(() =>
+        {
+            if (ConfirmDialog.Ask("updates.accept-terms", L.T("Aceitar os termos do winget"),
+                    L.T("O winget exige que você aceite os contratos das fontes de pacotes (como a Microsoft Store) antes de procurar atualizações.\n\n") +
+                    L.T("Ao continuar, o LiberaEspaço roda o winget aceitando esses contratos em seu nome."), L.T("Aceitar e procurar")))
+                _ = CheckAsync(true);
+        }, () => !IsBusy);
         UpdateSelectedCommand = new RelayCommand(() => _ = UpdateAsync(Items.Where(i => i.IsSelected && !i.Done).ToList()), () => !IsBusy && Items.Any(i => i.IsSelected && !i.Done));
         UpdateOneCommand = new RelayCommand(p => { if (p is UpdateItem i) _ = UpdateAsync([i]); }, p => p is UpdateItem i && !i.Done && !IsBusy);
         SelectAllCommand = new RelayCommand(() => { foreach (var i in Items.Where(i => !i.Done)) i.IsSelected = true; });
@@ -49,18 +55,18 @@ public sealed class UpdatesViewModel : PageViewModel
 
     private async Task CheckAsync(bool acceptAgreements)
     {
-        await RunBusyAsync("Procurando atualizações pelo winget…", async ct =>
+        await RunBusyAsync(L.T("Procurando atualizações pelo winget…"), async ct =>
         {
             var r = await UpdatesService.ListAsync(IncludeUnknown, acceptAgreements, ct);
             WingetMissing = r.WingetMissing;
             NeedsAgreement = r.NeedsAgreement;
             Items.Clear();
             foreach (var i in r.Items) Items.Add(i);
-            Summary = r.WingetMissing ? "O winget (Instalador de Aplicativo) não está instalado."
-                : r.NeedsAgreement ? "O winget precisa que você aceite os termos das fontes de pacotes."
-                : r.Error.Length > 0 ? "Erro do winget: " + r.Error
-                : Items.Count == 0 ? "Tudo em dia: nenhum programa com atualização pelo winget."
-                : Items.Count + (Items.Count == 1 ? " programa com atualização disponível." : " programas com atualização disponível.");
+            Summary = r.WingetMissing ? L.T("O winget (Instalador de Aplicativo) não está instalado.")
+                : r.NeedsAgreement ? L.T("O winget precisa que você aceite os termos das fontes de pacotes.")
+                : r.Error.Length > 0 ? L.T("Erro do winget: ") + r.Error
+                : Items.Count == 0 ? L.T("Tudo em dia: nenhum programa com atualização pelo winget.")
+                : Items.Count + (Items.Count == 1 ? L.T(" programa com atualização disponível.") : L.T(" programas com atualização disponível."));
             Status(Summary);
         });
     }
@@ -68,10 +74,10 @@ public sealed class UpdatesViewModel : PageViewModel
     private async Task UpdateAsync(List<UpdateItem> items)
     {
         if (items.Count == 0) return;
-        var msg = "Atualizar " + items.Count + (items.Count == 1 ? " programa" : " programas") + " pelo winget?\n\n" +
+        var msg = L.T("Atualizar ") + items.Count + (items.Count == 1 ? L.T(" programa") : L.T(" programas")) + L.T(" pelo winget?\n\n") +
                   string.Join("\n", items.Take(10).Select(i => "• " + i.Name + "  " + i.VersionText)) + (items.Count > 10 ? "\n…" : "") +
-                  "\n\nCada instalador roda em modo silencioso. Ao continuar, você aceita os termos de licença desses pacotes. Feche os programas antes de atualizar.";
-        if (!ConfirmDialog.Show(Owner, "Atualizar programas", msg, "Atualizar")) return;
+                  L.T("\n\nCada instalador roda em modo silencioso. Ao continuar, você aceita os termos de licença desses pacotes. Feche os programas antes de atualizar.");
+        if (!ConfirmDialog.Ask("updates.upgrade", L.T("Atualizar programas"), msg, "Atualizar")) return;
 
         await RunBusyAsync("Atualizando…", async ct =>
         {
@@ -81,7 +87,7 @@ public sealed class UpdatesViewModel : PageViewModel
                 ct.ThrowIfCancellationRequested();
                 n++;
                 Progress = (n - 1) * 100.0 / items.Count;
-                BusyText = "Atualizando " + item.Name + " (" + n + " de " + items.Count + ")…";
+                BusyText = L.T("Atualizando ") + item.Name + " (" + n + L.T(" de ") + items.Count + ")…";
                 item.IsRunning = true;
                 item.Status = "Atualizando…";
                 var (success, message) = await UpdatesService.UpgradeAsync(item, line => Ui(() => item.Status = line), ct);
@@ -92,7 +98,7 @@ public sealed class UpdatesViewModel : PageViewModel
                 if (success) { ok++; item.IsSelected = false; }
                 Log.Info("winget " + item.Id + ": " + message);
             }
-            Status(ok + " de " + items.Count + " programas atualizados.");
+            Status(ok + L.T(" de ") + items.Count + L.T(" programas atualizados."));
         });
     }
 }
@@ -113,7 +119,7 @@ public sealed class ExtrasViewModel : PageViewModel
         ToggleMenuCommand = new RelayCommand(p => ToggleMenu(p as ContextMenuItem), p => p is ContextMenuItem i && i.CanToggle);
         RestartExplorerCommand = new RelayCommand(() =>
         {
-            if (ConfirmDialog.Show(Owner, "Reiniciar o Explorer", "A barra de tarefas e as janelas de pastas vão fechar e reabrir em alguns segundos. Os programas abertos não são afetados.", "Reiniciar"))
+            if (ConfirmDialog.Ask("extras.restart-explorer", L.T("Reiniciar o Explorer"), L.T("A barra de tarefas e as janelas de pastas vão fechar e reabrir em alguns segundos. Os programas abertos não são afetados."), "Reiniciar"))
                 _ = Task.Run(ContextMenuService.RestartExplorer);
         });
         OpenManagerCommand = new RelayCommand(p => { if (p is BrowserExtension e) BrowserExtensionsService.OpenManager(e); });
@@ -167,7 +173,7 @@ public sealed class ExtrasViewModel : PageViewModel
 
     private async Task LoadAsync()
     {
-        await RunBusyAsync("Lendo o menu de contexto e as extensões…", async ct =>
+        await RunBusyAsync(L.T("Lendo o menu de contexto e as extensões…"), async ct =>
         {
             var menuTask = ContextMenuService.LoadAsync();
             var extTask = BrowserExtensionsService.LoadAsync();
@@ -177,13 +183,13 @@ public sealed class ExtrasViewModel : PageViewModel
             Extensions.Clear();
             foreach (var e in extTask.Result) Extensions.Add(e);
             var third = MenuItems.Count(i => !i.IsMicrosoft);
-            MenuSummary = third + " itens de outros programas" + (MenuItems.Count > third ? " • " + (MenuItems.Count - third) + " do Windows (ocultos na lista)" : "") +
-                          " • " + MenuItems.Count(i => !i.IsEnabled) + " ocultados";
+            MenuSummary = third + L.T(" itens de outros programas") + (MenuItems.Count > third ? " • " + (MenuItems.Count - third) + L.T(" do Windows (ocultos na lista)") : "") +
+                          " • " + MenuItems.Count(i => !i.IsEnabled) + L.T(" ocultados");
             var risky = Extensions.Count(e => e.HasRisk && !e.FromStore);
             var browsers = Extensions.Select(e => e.Browser).Distinct().Count();
-            ExtSummary = Extensions.Count + (Extensions.Count == 1 ? " extensão em " : " extensões em ") + browsers + (browsers == 1 ? " navegador" : " navegadores") +
-                         (risky > 0 ? " • " + risky + " fora da loja com permissões amplas" : "");
-            Status("Menu de contexto: " + MenuSummary + ". Extensões: " + ExtSummary + ".");
+            ExtSummary = Extensions.Count + (Extensions.Count == 1 ? L.T(" extensão em ") : L.T(" extensões em ")) + browsers + (browsers == 1 ? L.T(" navegador") : L.T(" navegadores")) +
+                         (risky > 0 ? " • " + risky + L.T(" fora da loja com permissões amplas") : "");
+            Status(L.T("Menu de contexto: ") + MenuSummary + L.T(". Extensões: ") + ExtSummary + ".");
         });
     }
 
@@ -191,20 +197,26 @@ public sealed class ExtrasViewModel : PageViewModel
     {
         if (item is null) return;
         var target = !item.IsEnabled;
+        var ok = target
+            ? ConfirmDialog.Ask("extras.menu-show", L.T("Mostrar no menu de contexto"),
+                L.T("Voltar a mostrar \"") + item.Name + L.T("\" no menu do botão direito?"), "Mostrar")
+            : ConfirmDialog.Ask("extras.menu-hide", L.T("Ocultar do menu de contexto"),
+                L.T("Ocultar \"") + item.Name + L.T("\" do menu do botão direito?\n\nO programa continua instalado; só a opção some do menu. Dá para reativar aqui a qualquer momento."), "Ocultar");
+        if (!ok) { item.Resync(); return; }
         var error = ContextMenuService.SetEnabled(item, target);
         if (error is null)
         {
             item.IsEnabled = target;
             item.Failed = false;
-            item.Status = target ? "Volta a aparecer" : "Oculto do menu";
+            item.Status = target ? L.T("Volta a aparecer") : L.T("Oculto do menu");
             ExplorerRestartSuggested = true;
             Log.Info("Menu de contexto: " + item.Name + (target ? " reativado" : " ocultado"));
-            Status(item.Name + (target ? " volta a aparecer no menu." : " foi ocultado do menu.") + " Reinicie o Explorer para ver a mudança.");
+            Status(item.Name + (target ? L.T(" volta a aparecer no menu.") : L.T(" foi ocultado do menu.")) + L.T(" Reinicie o Explorer para ver a mudança."));
         }
         else
         {
             item.Failed = true;
-            item.Status = "Falhou: " + error;
+            item.Status = L.T("Falhou: ") + error;
             item.Resync();
         }
     }
@@ -267,11 +279,11 @@ public sealed class BackupsViewModel : PageViewModel
         var items = s.Items.Where(i => i.IsSelected && i.CanRestore).ToList();
         if (items.Count == 0) return;
         var hinted = items.Count(i => i.Hint.Length > 0);
-        var msg = "Restaurar " + items.Count + (items.Count == 1 ? " item" : " itens") + " removidos de \"" + s.App + "\" em " + s.DateText + "?\n\n" +
+        var msg = L.T("Restaurar ") + items.Count + (items.Count == 1 ? L.T(" item") : L.T(" itens")) + L.T(" removidos de \"") + s.App + L.T("\" em ") + s.DateText + "?\n\n" +
                   string.Join("\n", items.Take(8).Select(i => "• " + i.Title)) + (items.Count > 8 ? "\n…" : "") +
-                  (hinted > 0 ? "\n\nAtenção: " + hinted + " itens têm aviso (por exemplo, a pasta do programa não existe mais)." : "") +
-                  "\n\nChaves de registro voltam a existir como estavam antes da remoção.";
-        if (!ConfirmDialog.Show(Owner, "Restaurar backup", msg, "Restaurar")) return;
+                  (hinted > 0 ? L.T("\n\nAtenção: ") + hinted + L.T(" itens têm aviso (por exemplo, a pasta do programa não existe mais).") : "") +
+                  L.T("\n\nChaves de registro voltam a existir como estavam antes da remoção.");
+        if (!ConfirmDialog.Ask("backups.restore", L.T("Restaurar backup"), msg, "Restaurar")) return;
         await RunBusyAsync("Restaurando…", ct => Task.Run(() =>
         {
             int ok = 0;
@@ -288,7 +300,7 @@ public sealed class BackupsViewModel : PageViewModel
                 if (success) ok++;
                 Log.Info("Restauração: " + i.Title + ": " + message);
             }
-            Status(ok + " de " + items.Count + " itens restaurados.");
+            Status(ok + L.T(" de ") + items.Count + L.T(" itens restaurados."));
         }, ct));
     }
 
@@ -296,7 +308,7 @@ public sealed class BackupsViewModel : PageViewModel
     {
         var s = SelectedSession;
         if (s is null) return;
-        if (!ConfirmDialog.Show(Owner, "Excluir backup", "Excluir o backup de \"" + s.App + "\" de " + s.DateText + "?\n\nDepois disso não será mais possível restaurar esses itens.", "Excluir", danger: true)) return;
+        if (!ConfirmDialog.Ask("backups.delete", L.T("Excluir backup"), L.T("Excluir o backup de \"") + s.App + L.T("\" de ") + s.DateText + L.T("?\n\nDepois disso não será mais possível restaurar esses itens."), "Excluir", danger: true)) return;
         try
         {
             BackupService.DeleteSession(s);
@@ -309,21 +321,16 @@ public sealed class BackupsViewModel : PageViewModel
 
 // ==================================================================================================== janela
 
-public sealed class NavItem
-{
-    public string Key { get; init; } = "";
-    public string Title { get; init; } = "";
-    public string Glyph { get; init; } = "";
-    public string Section { get; init; } = "";
-}
-
 public sealed class ShellViewModel : ObservableObject
 {
     public ShellViewModel()
     {
         AppStatus.Changed += text => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => StatusText = text);
+        Home = new HomeViewModel(this);
+        Settings = new SettingsViewModel(this);
         Pages = new Dictionary<string, object>
         {
+            ["inicio"] = Home,
             ["programas"] = Programs,
             ["sobras"] = Orphans,
             ["limpeza"] = Cleanup,
@@ -334,11 +341,18 @@ public sealed class ShellViewModel : ObservableObject
             ["atualizacoes"] = Updates,
             ["contexto"] = Extras,
             ["backups"] = Backups,
+            ["configuracoes"] = Settings,
+            ["sobre"] = About,
         };
         NavigateCommand = new RelayCommand(p => { if (p is string k) CurrentKey = k; });
         OpenLogCommand = new RelayCommand(() => ProcessUtil.OpenFolder(Log.LogDirectory));
+        InstallUpdateCommand = new RelayCommand(() => _ = InstallUpdateAsync(), () => Update is not null && !IsDownloadingUpdate);
+        OpenReleaseCommand = new RelayCommand(() => { if (Update is not null) ProcessUtil.OpenUrl(Update.PageUrl); });
+        SkipUpdateCommand = new RelayCommand(SkipUpdate, () => Update is not null);
+        DismissUpdateCommand = new RelayCommand(() => Update = null);
     }
 
+    public HomeViewModel Home { get; }
     public MainViewModel Programs { get; } = new();
     public OrphansViewModel Orphans { get; } = new();
     public CleanupViewModel Cleanup { get; } = new();
@@ -349,27 +363,15 @@ public sealed class ShellViewModel : ObservableObject
     public UpdatesViewModel Updates { get; } = new();
     public ExtrasViewModel Extras { get; } = new();
     public BackupsViewModel Backups { get; } = new();
+    public SettingsViewModel Settings { get; }
+    public AboutViewModel About { get; } = new();
 
     public Dictionary<string, object> Pages { get; }
-
-    public IReadOnlyList<NavItem> NavItems { get; } =
-    [
-        new() { Key = "programas", Title = "Programas", Glyph = "", Section = "DESINSTALAR" },
-        new() { Key = "sobras", Title = "Sobras antigas", Glyph = "", Section = "DESINSTALAR" },
-        new() { Key = "limpeza", Title = "Liberar espaço", Glyph = "", Section = "LIMPAR" },
-        new() { Key = "disco", Title = "Analisador de disco", Glyph = "", Section = "LIMPAR" },
-        new() { Key = "grandes", Title = "Arquivos grandes", Glyph = "", Section = "LIMPAR" },
-        new() { Key = "duplicados", Title = "Duplicados", Glyph = "", Section = "LIMPAR" },
-        new() { Key = "inicializacao", Title = "Inicialização", Glyph = "", Section = "OTIMIZAR" },
-        new() { Key = "atualizacoes", Title = "Atualizações", Glyph = "", Section = "OTIMIZAR" },
-        new() { Key = "contexto", Title = "Menu e extensões", Glyph = "", Section = "OTIMIZAR" },
-        new() { Key = "backups", Title = "Backups", Glyph = "", Section = "SEGURANÇA" },
-    ];
 
     public RelayCommand NavigateCommand { get; }
     public RelayCommand OpenLogCommand { get; }
 
-    private string _currentKey = "programas";
+    private string _currentKey = "";
     public string CurrentKey
     {
         get => _currentKey;
@@ -380,13 +382,132 @@ public sealed class ShellViewModel : ObservableObject
             OnPropertyChanged(nameof(CurrentPage));
             if (CurrentPage is PageViewModel pvm) pvm.EnsureLoaded();
             if (value == "backups") Backups.Load();
+            if (value == "configuracoes") Settings.Refresh();
+            if (value == "inicio") Home.RefreshQuick();
         }
     }
     public object CurrentPage => Pages[CurrentKey];
 
-    private string _statusText = "Pronto.";
+    private string _statusText = L.T("Pronto.");
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
 
-    public string ElevationText => MainViewModel.IsElevated ? "Executando como administrador" : "Sem privilégios de administrador: algumas funções ficam indisponíveis";
+    public string ElevationText => MainViewModel.IsElevated
+        ? L.T("Executando como administrador")
+        : L.T("Sem privilégios de administrador: algumas funções ficam indisponíveis");
     public bool IsElevated => MainViewModel.IsElevated;
+
+    // ------------------------------------------------------------------------------------------------ nova versão do LiberaEspaço
+
+    private ReleaseInfo? _update;
+    public ReleaseInfo? Update
+    {
+        get => _update;
+        private set
+        {
+            if (!Set(ref _update, value)) return;
+            OnPropertyChanged(nameof(HasUpdate));
+            OnPropertyChanged(nameof(UpdateTitle));
+            OnPropertyChanged(nameof(UpdateText));
+            OnPropertyChanged(nameof(InstallUpdateText));
+            RelayCommand.Refresh();
+        }
+    }
+    public bool HasUpdate => Update is not null;
+    public string UpdateTitle => Update is null ? "" : L.F("LiberaEspaço {0} disponível", Update.Version);
+    public string UpdateText => Update is null ? "" : L.F("Você está na versão {0}.", UpdateCheckService.CurrentVersion) + " " +
+        (UpdateCheckService.IsInstalledCopy && Update.SetupUrl is not null
+            ? L.T("O instalador novo é baixado do GitHub, conferido pelo SHA-256 e aberto para você concluir.")
+            : L.T("Baixe a versão nova na página da release."));
+    public string InstallUpdateText => UpdateCheckService.IsInstalledCopy && Update?.SetupUrl is not null ? L.T("Baixar e instalar") : L.T("Abrir página da release");
+
+    private bool _isCheckingUpdate;
+    public bool IsCheckingUpdate { get => _isCheckingUpdate; private set { if (Set(ref _isCheckingUpdate, value)) RelayCommand.Refresh(); } }
+
+    private bool _isDownloadingUpdate;
+    public bool IsDownloadingUpdate { get => _isDownloadingUpdate; private set { if (Set(ref _isDownloadingUpdate, value)) RelayCommand.Refresh(); } }
+
+    private string _updateProgress = "";
+    public string UpdateProgress { get => _updateProgress; private set => Set(ref _updateProgress, value); }
+
+    public RelayCommand InstallUpdateCommand { get; }
+    public RelayCommand OpenReleaseCommand { get; }
+    public RelayCommand SkipUpdateCommand { get; }
+    public RelayCommand DismissUpdateCommand { get; }
+
+    /// <summary>Ao abrir (respeita a configuração) ou pelo botão "Procurar agora" em Configurações.</summary>
+    public async Task CheckForUpdateAsync(bool manual)
+    {
+        if (IsCheckingUpdate) return;
+        IsCheckingUpdate = true;
+        try
+        {
+            if (!manual)
+            {
+                Update = await UpdateCheckService.CheckOnStartupAsync(CancellationToken.None);
+                return;
+            }
+            AppStatus.Set(L.T("Procurando nova versão do LiberaEspaço…"));
+            var (release, error) = await UpdateCheckService.GetLatestAsync(CancellationToken.None);
+            SettingsService.Current.LastUpdateCheck = DateTime.Now;
+            SettingsService.Save();
+            if (release is null)
+                AppStatus.Set(L.T("Não foi possível verificar: ") + (error ?? L.T("nenhuma release encontrada.")));
+            else if (UpdateCheckService.IsNewer(release.Version, UpdateCheckService.CurrentVersion))
+            {
+                if (SettingsService.Current.SkippedVersion == release.Version.ToString()) SettingsService.Current.SkippedVersion = "";
+                Update = release;
+                AppStatus.Set(UpdateTitle + ".");
+            }
+            else AppStatus.Set(L.F("Você já tem a versão mais recente ({0}).", UpdateCheckService.CurrentVersion));
+        }
+        catch (Exception ex) { Log.Error("Falha ao verificar nova versão", ex); }
+        finally
+        {
+            IsCheckingUpdate = false;
+            Settings.Refresh();
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        var r = Update;
+        if (r is null) return;
+        if (!UpdateCheckService.IsInstalledCopy || r.SetupUrl is null)
+        {
+            ProcessUtil.OpenUrl(r.PageUrl);
+            return;
+        }
+        if (!ConfirmDialog.Ask("update.install", L.T("Atualizar o LiberaEspaço"),
+                L.F("Baixar o instalador da versão {0} ({1}) do GitHub e abri-lo?", r.Version, Models.Format.Bytes(r.SetupSize)) + "\n\n" +
+                L.T("O LiberaEspaço fecha para o instalador substituir os arquivos. Suas configurações, exceções e backups são mantidos."),
+                L.T("Baixar e instalar"))) return;
+        IsDownloadingUpdate = true;
+        try
+        {
+            var progress = new Progress<double>(p => UpdateProgress = L.F("Baixando… {0:0}%", p));
+            var file = await UpdateCheckService.DownloadSetupAsync(r, progress, CancellationToken.None);
+            UpdateProgress = L.T("Abrindo o instalador…");
+            Log.Info("Instalador da versão " + r.Version + " baixado e conferido: " + file);
+            UpdateCheckService.RunSetup(file);
+            System.Windows.Application.Current?.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao baixar a atualização", ex);
+            UpdateProgress = "";
+            ConfirmDialog.Show(System.Windows.Application.Current?.MainWindow, L.T("Não foi possível atualizar"), ex.Message, "OK", info: true);
+        }
+        finally { IsDownloadingUpdate = false; }
+    }
+
+    private void SkipUpdate()
+    {
+        var r = Update;
+        if (r is null) return;
+        if (!ConfirmDialog.Ask("update.skip", L.T("Pular esta versão"),
+                L.F("Não avisar mais sobre a versão {0}? Você continua sendo avisado das versões seguintes.", r.Version), L.T("Pular versão"))) return;
+        SettingsService.Current.SkippedVersion = r.Version.ToString();
+        SettingsService.Save();
+        Update = null;
+    }
 }

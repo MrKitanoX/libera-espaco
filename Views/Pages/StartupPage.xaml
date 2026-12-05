@@ -1,6 +1,7 @@
-<UserControl x:Class="LiberaEspaco.Views.Pages.StartupPage"
+﻿<UserControl x:Class="LiberaEspaco.Views.Pages.StartupPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
     <Grid>
         <Grid.RowDefinitions>
@@ -10,8 +11,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="20,6,20,10">
-            <TextBlock Text="Inicialização" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="O que abre sozinho quando você liga o PC. Desativar não desinstala nada e pode ser desfeito a qualquer momento: é o mesmo mecanismo do Gerenciador de Tarefas."
+            <TextBlock Text="{l:T 'Inicialização'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T 'O que abre sozinho quando você liga o PC. Desativar não desinstala nada e pode ser desfeito a qualquer momento: é o mesmo mecanismo do Gerenciador de Tarefas.'}"
                        Style="{StaticResource PageSubtitle}"/>
         </StackPanel>
 
@@ -19,7 +20,7 @@
             <Grid Width="300" HorizontalAlignment="Left">
                 <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,7,30,7"/>
                 <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
-                <TextBlock Text="Pesquisar…" Style="{StaticResource Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False"
+                <TextBlock Text="{l:T 'Pesquisar…'}" Style="{StaticResource Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False"
                            Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}, ConverterParameter=Inverse}"/>
                 <Button Style="{StaticResource IconButton}" Content="&#xE894;" HorizontalAlignment="Right" Margin="0,0,2,0" Command="{Binding ClearSearchCommand}"
                         Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}}"/>
@@ -28,7 +29,7 @@
             <Button HorizontalAlignment="Right" Command="{Binding RefreshCommand}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                    <TextBlock Text="Atualizar"/>
+                    <TextBlock Text="{l:T 'Atualizar'}"/>
                 </StackPanel>
             </Button>
         </Grid>
@@ -58,10 +59,10 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
                                     <Border Style="{StaticResource Badge}" Background="{StaticResource DangerSoftBrush}" Visibility="{Binding TargetExists, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                                        <TextBlock Style="{StaticResource BadgeText}" Text="arquivo não existe" Foreground="{StaticResource DangerBrush}"/>
+                                        <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'arquivo não existe'}" Foreground="{StaticResource DangerBrush}"/>
                                     </Border>
                                     <Border Style="{StaticResource Badge}" Visibility="{Binding CanToggle, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                                        <TextBlock Style="{StaticResource BadgeText}" Text="requer administrador"/>
+                                        <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'requer administrador'}"/>
                                     </Border>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Dim}" FontSize="11.5" Margin="0,1,0,0">
@@ -71,11 +72,11 @@
                                 <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Margin="0,3,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="Pesquisar no Google se é seguro desativar"
+                                <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="{l:T 'Pesquisar no Google se é seguro desativar'}"
                                         Command="{Binding DataContext.GoogleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="Abrir local"
+                                <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="{l:T 'Abrir local'}"
                                         Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Excluir da inicialização (com backup)"
+                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{l:T 'Excluir da inicialização (com backup)'}"
                                         Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                             </StackPanel>
                             <ToggleButton Grid.Column="3" Style="{StaticResource SwitchToggle}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Content="{Binding StateText}" Width="118"

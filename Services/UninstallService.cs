@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.RegularExpressions;
 using LiberaEspaco.Models;
 
@@ -14,7 +14,7 @@ public static class UninstallService
         {
             return ("powershell.exe",
                 "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Remove-AppxPackage -Package '" + app.PackageFullName.Replace("'", "''") + "'\"",
-                "Remove-AppxPackage " + app.PackageFullName);
+                L.T("Remove-AppxPackage ") + app.PackageFullName);
         }
 
         var cmd = quiet && app.QuietUninstallString.Length > 0 ? app.QuietUninstallString : app.UninstallString;
@@ -47,10 +47,10 @@ public static class UninstallService
     {
         var (exe, args, description) = BuildCommand(app, quiet);
         if (exe.Length == 0)
-            return new UninstallOutcome(false, -1, "Este programa não possui comando de desinstalação registrado.");
+            return new UninstallOutcome(false, -1, L.T("Este programa não possui comando de desinstalação registrado."));
 
         if (Path.IsPathRooted(exe) && !File.Exists(exe))
-            return new UninstallOutcome(false, -1, "O desinstalador não foi encontrado em:\n" + exe);
+            return new UninstallOutcome(false, -1, L.T("O desinstalador não foi encontrado em:\n") + exe);
 
         Log.Info("Executando desinstalador: " + description);
 
@@ -64,15 +64,15 @@ public static class UninstallService
         catch (Exception ex)
         {
             Log.Error("Falha ao iniciar desinstalador", ex);
-            return new UninstallOutcome(false, -1, "Não foi possível iniciar o desinstalador: " + ex.Message);
+            return new UninstallOutcome(false, -1, L.T("Não foi possível iniciar o desinstalador: ") + ex.Message);
         }
-        if (process is null) return new UninstallOutcome(false, -1, "O desinstalador não iniciou.");
+        if (process is null) return new UninstallOutcome(false, -1, L.T("O desinstalador não iniciou."));
 
         int exitCode;
         using (process)
         {
             try { await process.WaitForExitAsync(ct); }
-            catch (OperationCanceledException) { return new UninstallOutcome(true, -1, "Cancelado pelo usuário."); }
+            catch (OperationCanceledException) { return new UninstallOutcome(true, -1, L.T("Cancelado pelo usuário.")); }
             exitCode = SafeExitCode(process);
         }
 
@@ -82,11 +82,11 @@ public static class UninstallService
         var reboot = exitCode is 3010 or 1641;
         var msg = exitCode switch
         {
-            0 => "Desinstalador concluído.",
-            3010 or 1641 => "Desinstalador concluído; o Windows pede reinicialização.",
-            1602 => "Desinstalação cancelada pelo usuário no desinstalador.",
-            1605 => "O Windows Installer informa que o produto já não está instalado.",
-            _ => "Desinstalador encerrou com código " + exitCode + "."
+            0 => L.T("Desinstalador concluído."),
+            3010 or 1641 => L.T("Desinstalador concluído; o Windows pede reinicialização."),
+            1602 => L.T("Desinstalação cancelada pelo usuário no desinstalador."),
+            1605 => L.T("O Windows Installer informa que o produto já não está instalado."),
+            _ => L.T("Desinstalador encerrou com código ") + exitCode + "."
         };
         Log.Info(msg);
         return new UninstallOutcome(true, exitCode, msg, reboot);
@@ -137,12 +137,12 @@ public static class UninstallService
         if (code == 0 && !output.Contains("Checkpoint-Computer :", StringComparison.OrdinalIgnoreCase)
                       && !output.Contains("não pode", StringComparison.OrdinalIgnoreCase)
                       && !output.Contains("cannot", StringComparison.OrdinalIgnoreCase))
-            return (true, "Ponto de restauração criado.");
-        var reason = output.Length > 0 ? output : "código " + code;
+            return (true, L.T("Ponto de restauração criado."));
+        var reason = output.Length > 0 ? output : L.T("código ") + code;
         if (reason.Contains("1440", StringComparison.Ordinal) || reason.Contains("24 horas", StringComparison.OrdinalIgnoreCase) || reason.Contains("24 hours", StringComparison.OrdinalIgnoreCase))
-            reason = "O Windows só permite um ponto de restauração a cada 24 horas por padrão. Já existe um ponto recente.";
+            reason = L.T("O Windows só permite um ponto de restauração a cada 24 horas por padrão. Já existe um ponto recente.");
         else if (reason.Contains("Restauração do Sistema", StringComparison.OrdinalIgnoreCase) || reason.Contains("System Restore", StringComparison.OrdinalIgnoreCase))
-            reason = "A Restauração do Sistema parece estar desativada para a unidade do sistema.";
+            reason = L.T("A Restauração do Sistema parece estar desativada para a unidade do sistema.");
         return (false, reason);
     });
 }

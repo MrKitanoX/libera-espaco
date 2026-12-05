@@ -1,0 +1,134 @@
+<UserControl x:Class="LiberaEspaco.Views.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,6,20,16">
+        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock Text="{l:T 'Configurações'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T 'Aparência, idioma, avisos, exceções e atualizações do LiberaEspaço.'}" Style="{StaticResource PageSubtitle}" Margin="0,2,0,14"/>
+
+            <!-- Aparência e idioma -->
+            <Border Style="{StaticResource Card}" Padding="20,16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE790;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
+                        <TextBlock Text="{l:T 'Aparência e idioma'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="20"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{l:T 'TEMA'}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" DisplayMemberPath="Value" AutomationProperties.Name="Tema"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="{l:T 'IDIOMA'}" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberPath="Value" AutomationProperties.Name="Idioma"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{l:T 'Tema e idioma mudam ao reiniciar o LiberaEspaço. &quot;Seguir o Windows&quot; usa o modo claro ou escuro e o idioma configurados no sistema.'}"
+                               Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Avisos -->
+            <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
+                        <TextBlock Text="{l:T 'Avisos de confirmação'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{l:T 'Antes de desinstalar, apagar, desativar ou restaurar algo, o LiberaEspaço pergunta se você tem certeza. Os avisos que você marcou para não mostrar mais podem ser reativados aqui.'}"
+                               Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"/>
+                    <Grid Margin="0,12,0,0">
+                        <TextBlock Text="{Binding WarningsText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,220,0"/>
+                        <Button Content="{l:T 'Restaurar todos os avisos'}" Command="{Binding RestoreWarningsCommand}" HorizontalAlignment="Right" AutomationProperties.Name="Restaurar todos os avisos"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Exceções -->
+            <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8F8;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
+                            <TextBlock Text="{l:T 'Exceções: nunca sugerir'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource GhostButton}" Content="{l:T 'Limpar todas'}" Command="{Binding ClearExclusionsCommand}"/>
+                            <Button Command="{Binding AddFolderExclusionCommand}" Margin="8,0,0,0" AutomationProperties.Name="Adicionar pasta às exceções">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{l:T 'Adicionar pasta'}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding ExclusionsSummary}" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" TextTrimming="None" Margin="0,8,0,0"/>
+                    <ItemsControl ItemsSource="{Binding Exclusions}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource InsetCard}" Padding="12,8" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Path}" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                            <TextBlock Style="{StaticResource Dim}" FontSize="11">
+                                                <Run Text="{Binding SourceText, Mode=OneWay}"/><Run Text=" • "/><Run Text="{Binding AddedText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="{l:T 'Remover exceção'}"
+                                                Command="{Binding DataContext.RemoveExclusionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="Remover exceção"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Atualizações e notificações -->
+            <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
+                        <TextBlock Text="{l:T 'Atualizações e notificações'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <CheckBox IsChecked="{Binding CheckForUpdates}" Margin="0,14,0,0" AutomationProperties.Name="Procurar nova versão ao abrir">
+                        <TextBlock Text="{l:T 'Avisar quando houver uma nova versão do LiberaEspaço (consulta o GitHub ao abrir)'}" TextWrapping="Wrap"/>
+                    </CheckBox>
+                    <Grid Margin="26,6,0,0">
+                        <TextBlock Text="{Binding LastCheckText}" Style="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" Margin="0,0,170,0"/>
+                        <Button Style="{StaticResource GhostButton}" Content="{l:T 'Procurar agora'}" Command="{Binding CheckNowCommand}" HorizontalAlignment="Right" AutomationProperties.Name="Procurar nova versão agora"/>
+                    </Grid>
+                    <CheckBox IsChecked="{Binding NotifyAutoClean}" Margin="0,12,0,0" AutomationProperties.Name="Notificar limpeza automática">
+                        <TextBlock Text="{l:T 'Mostrar uma notificação do Windows quando a limpeza automática terminar'}" TextWrapping="Wrap"/>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+
+            <!-- Dados -->
+            <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,12,0,0">
+                <Grid>
+                    <StackPanel Margin="0,0,180,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="17" Foreground="{StaticResource AccentHoverBrush}"/>
+                            <TextBlock Text="{l:T 'Dados do LiberaEspaço'}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="{l:T 'Configurações, logs e backups ficam nesta pasta:'}" Style="{StaticResource Dim}" FontSize="12" Margin="0,8,0,0"/>
+                        <TextBlock Text="{Binding DataFolder}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <Button Content="{l:T 'Abrir pasta'}" Command="{Binding OpenDataFolderCommand}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

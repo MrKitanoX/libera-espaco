@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Models;
@@ -14,16 +14,18 @@ public enum CleanupKind { Files, RecycleBin, WindowsUpdate, DeliveryOptimization
 public sealed class CleanupCategory : ObservableObject
 {
     public string Id { get; init; } = "";
-    public string Group { get; init; } = "";
-    public string Name { get; init; } = "";
-    public string Description { get; init; } = "";
+    private readonly string _group = "";
+    public string Group { get => _group; init => _group = L.T(value); }
+    private readonly string _name = "", _description = "", _warning = "";
+    public string Name { get => _name; init => _name = L.T(value); }
+    public string Description { get => _description; init => _description = L.T(value); }
     public string Glyph { get; init; } = "\uE74D";
     public bool DefaultSelected { get; init; } = true;
     public bool RequiresAdmin { get; init; }
     public CleanupKind Kind { get; init; } = CleanupKind.Files;
     public List<CleanTarget> Targets { get; init; } = [];
     /// <summary>Aviso extra mostrado na confirmação.</summary>
-    public string Warning { get; init; } = "";
+    public string Warning { get => _warning; init => _warning = L.T(value); }
     /// <summary>Processos que precisam estar fechados para limpar tudo (ex.: navegadores).</summary>
     public string[] ProcessNames { get; init; } = [];
     /// <summary>O tamanho só é conhecido depois da limpeza (DISM).</summary>
@@ -56,11 +58,11 @@ public sealed class CleanupCategory : ObservableObject
     {
         get
         {
-            if (IsScanning) return "analisando…";
-            if (SizeUnknown) return "calculado ao limpar";
+            if (IsScanning) return L.T("analisando…");
+            if (SizeUnknown) return L.T("calculado ao limpar");
             if (CountLabel.Length > 0) return (SizeBytes > 0 ? Format.Bytes(SizeBytes) + " • " : "") + CountLabel;
-            if (SizeBytes == 0 && FileCount == 0) return "vazio";
-            return Format.Bytes(SizeBytes) + (FileCount > 0 ? " • " + FileCount + (FileCount == 1 ? " arquivo" : " arquivos") : "");
+            if (SizeBytes == 0 && FileCount == 0) return L.T("vazio");
+            return Format.Bytes(SizeBytes) + (FileCount > 0 ? " • " + FileCount + (FileCount == 1 ? L.T(" arquivo") : L.T(" arquivos")) : "");
         }
     }
 }
@@ -475,7 +477,7 @@ public static class CleanupService
                     {
                         var (n, used) = RestorePointInfo();
                         bytes = used;
-                        c.CountLabel = n == 0 ? "nenhum ponto" : n == 1 ? "1 ponto (será mantido)" : n + " pontos, " + (n - 1) + " a apagar";
+                        c.CountLabel = n == 0 ? L.T("nenhum ponto") : n == 1 ? L.T("1 ponto (será mantido)") : n + L.T(" pontos, ") + (n - 1) + L.T(" a apagar");
                         if (n <= 1) bytes = 0;
                         break;
                     }
@@ -516,6 +518,7 @@ public static class CleanupService
         var cutoff = DateTime.UtcNow.AddHours(-t.MinAgeHours);
         foreach (var f in files)
         {
+            if (ExclusionService.IsExcluded(f.FullName)) continue;
             if (t.MinAgeHours > 0)
             {
                 DateTime w;
@@ -534,7 +537,7 @@ public static class CleanupService
         foreach (var c in categories)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report("Limpando: " + c.Name);
+            progress?.Report(L.T("Limpando: ") + c.Name);
             try
             {
                 var r = c.Kind switch
@@ -551,8 +554,8 @@ public static class CleanupService
                 total.FilesDeleted += r.FilesDeleted;
                 total.FilesSkipped += r.FilesSkipped;
                 c.Status = r.FilesDeleted == 0 && r.FilesSkipped == 0 && r.BytesFreed == 0
-                    ? "Nada a limpar"
-                    : Format.Bytes(r.BytesFreed) + " liberados" + (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + " em uso (pulados)" : "");
+                    ? L.T("Nada a limpar")
+                    : Format.Bytes(r.BytesFreed) + L.T(" liberados") + (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + L.T(" em uso (pulados)") : "");
                 c.Failed = false;
                 c.SizeBytes = Math.Max(0, c.SizeBytes - r.BytesFreed);
                 c.FileCount = Math.Max(0, c.FileCount - r.FilesDeleted);
@@ -563,7 +566,7 @@ public static class CleanupService
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                c.Status = "Falhou: " + ex.Message;
+                c.Status = L.T("Falhou: ") + ex.Message;
                 c.Failed = true;
                 Log.Error("Limpeza '" + c.Name + "' falhou", ex);
             }
@@ -581,7 +584,7 @@ public static class CleanupService
             foreach (var f in EnumerateTargetFiles(t).ToList())
             {
                 ct.ThrowIfCancellationRequested();
-                if ((++n & 255) == 0) progress?.Report("Limpando: " + c.Name + " (" + r.FilesDeleted + " arquivos)");
+                if ((++n & 255) == 0) progress?.Report(L.T("Limpando: ") + c.Name + " (" + r.FilesDeleted + L.T(" arquivos)"));
                 long len = 0;
                 try { len = f.Length; } catch { }
                 try
@@ -636,7 +639,7 @@ public static class CleanupService
     private static CleanupResult CleanDeliveryOptimization(CleanupCategory c, IProgress<string>? progress, CancellationToken ct)
     {
         var before = FreeSpace();
-        progress?.Report("Limpando: " + c.Name + " (pelo próprio Windows)");
+        progress?.Report(L.T("Limpando: ") + c.Name + L.T(" (pelo próprio Windows)"));
         var (code, output) = ProcessUtil.Run("powershell.exe",
             "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Delete-DeliveryOptimizationCache -Force -ErrorAction Stop\"", 300000);
         if (code != 0)
@@ -652,7 +655,7 @@ public static class CleanupService
     private static CleanupResult CleanComponentStore(IProgress<string>? progress, CancellationToken ct)
     {
         var before = FreeSpace();
-        progress?.Report("DISM: limpando o repositório de componentes (pode levar vários minutos)…");
+        progress?.Report(L.T("DISM: limpando o repositório de componentes (pode levar vários minutos)…"));
         var psi = new ProcessStartInfo("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart")
         {
             UseShellExecute = false,
@@ -660,7 +663,7 @@ public static class CleanupService
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("não foi possível iniciar o DISM");
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException(L.T("não foi possível iniciar o DISM"));
         p.ErrorDataReceived += (_, _) => { };
         p.OutputDataReceived += (_, e) =>
         {
@@ -668,7 +671,7 @@ public static class CleanupService
             if (e.Data is { } line && line.Contains('%'))
             {
                 var m = System.Text.RegularExpressions.Regex.Match(line, @"(\d+[.,]\d)%");
-                if (m.Success) progress?.Report("DISM: limpando o repositório de componentes… " + m.Groups[1].Value + "%");
+                if (m.Success) progress?.Report(L.T("DISM: limpando o repositório de componentes… ") + m.Groups[1].Value + "%");
             }
         };
         p.BeginOutputReadLine();
@@ -678,10 +681,10 @@ public static class CleanupService
             if (ct.IsCancellationRequested)
             {
                 // interromper o DISM no meio pode deixar o repositório inconsistente: espera terminar
-                progress?.Report("DISM: aguardando terminar com segurança (não é possível interromper)…");
+                progress?.Report(L.T("DISM: aguardando terminar com segurança (não é possível interromper)…"));
             }
         }
-        if (p.ExitCode != 0 && p.ExitCode != 3010) throw new InvalidOperationException("DISM retornou o código " + p.ExitCode);
+        if (p.ExitCode != 0 && p.ExitCode != 3010) throw new InvalidOperationException(L.T("DISM retornou o código ") + p.ExitCode);
         return new CleanupResult { BytesFreed = Math.Max(0, FreeSpace() - before) };
     }
 
@@ -692,9 +695,9 @@ public static class CleanupService
         foreach (var t in c.Targets)
         {
             if (!Directory.Exists(t.Path)) continue;
-            progress?.Report("Tomando posse de " + t.Path + "…");
+            progress?.Report(L.T("Tomando posse de ") + t.Path + "…");
             FsOwnership.TakeRecursive(t.Path, ct);
-            progress?.Report("Apagando " + t.Path + "…");
+            progress?.Report(L.T("Apagando ") + t.Path + "…");
             var inner = CleanTargets(new CleanupCategory { Name = c.Name, Targets = [t] }, progress, ct);
             r.FilesDeleted += inner.FilesDeleted;
             r.FilesSkipped += inner.FilesSkipped;

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using LiberaEspaco.Infrastructure;
 
@@ -96,7 +96,7 @@ public static class UpdatesService
         {
             // 0x8A15002B = nenhuma atualização disponível em algumas versões
             if (code != unchecked((int)0x8A15002B))
-                result.Error = LastMeaningfulLine(output) ?? "winget retornou o código " + code;
+                result.Error = LastMeaningfulLine(output) ?? L.T("winget retornou o código ") + code;
         }
         return result;
     }, ct);
@@ -119,7 +119,7 @@ public static class UpdatesService
             {
                 var row = lines[j];
                 if (row.Trim().Length == 0 || IsDashLine(row)) break;
-                if (row.Length < starts[3]) break; // linhas de rodapé ("7 upgrades available.")
+                if (row.Length < starts[3]) break; // linhas de rodapé (L.T("7 upgrades available."))
                 string Col(int c)
                 {
                     var s = starts[c];
@@ -169,12 +169,12 @@ public static class UpdatesService
         var last = LastMeaningfulLine(output) ?? "";
         return code switch
         {
-            0 => (true, "Atualizado para " + item.Available),
-            unchecked((int)0x8A150109) or 3010 or 1641 => (true, "Atualizado; o Windows pede reinicialização"),
-            unchecked((int)0x8A15002B) => (false, "o winget não encontrou atualização aplicável"),
-            unchecked((int)0x8A150056) => (false, "o programa está aberto: feche-o e tente de novo"),
-            -2 => (false, "tempo esgotado"),
-            _ => (false, last.Length > 0 ? last : "winget retornou o código 0x" + code.ToString("X8"))
+            0 => (true, L.T("Atualizado para ") + item.Available),
+            unchecked((int)0x8A150109) or 3010 or 1641 => (true, L.T("Atualizado; o Windows pede reinicialização")),
+            unchecked((int)0x8A15002B) => (false, L.T("o winget não encontrou atualização aplicável")),
+            unchecked((int)0x8A150056) => (false, L.T("o programa está aberto: feche-o e tente de novo")),
+            -2 => (false, L.T("tempo esgotado")),
+            _ => (false, last.Length > 0 ? last : L.T("winget retornou o código 0x") + code.ToString("X8"))
         };
     }, ct);
 }

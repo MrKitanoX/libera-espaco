@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.Win32;
@@ -190,13 +190,13 @@ public static class ProcessUtil
                 StandardErrorEncoding = System.Text.Encoding.UTF8
             };
             using var p = Process.Start(psi);
-            if (p is null) return (-1, "não foi possível iniciar " + file);
+            if (p is null) return (-1, L.T("não foi possível iniciar ") + file);
             var stdout = p.StandardOutput.ReadToEndAsync();
             var stderr = p.StandardError.ReadToEndAsync();
             if (!p.WaitForExit(timeoutMs))
             {
                 try { p.Kill(true); } catch { }
-                return (-2, "tempo esgotado");
+                return (-2, L.T("tempo esgotado"));
             }
             return (p.ExitCode, (stdout.Result + "\n" + stderr.Result).Trim());
         }

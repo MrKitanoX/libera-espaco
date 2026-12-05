@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows.Media;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Models;
@@ -40,26 +40,26 @@ public sealed class StartupItem : ObservableObject
 
     public bool CanToggle => !RequiresAdmin || ViewModels.MainViewModel.IsElevated;
     public bool CanDelete => Source != StartupSource.Service && CanToggle;
-    public string StateText => IsEnabled ? "Ativado" : "Desativado";
-    public string PublisherText => Publisher.Length > 0 ? Publisher : "Fabricante desconhecido";
+    public string StateText => IsEnabled ? L.T("Ativado") : L.T("Desativado");
+    public string PublisherText => Publisher.Length > 0 ? Publisher : L.T("Fabricante desconhecido");
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
 
     public string Group => Source switch
     {
-        StartupSource.Task => "Tarefas agendadas (ao entrar ou ao ligar o PC)",
-        StartupSource.Service => "Serviços de terceiros (início automático)",
-        _ => "Programas que abrem ao entrar no Windows"
+        StartupSource.Task => L.T("Tarefas agendadas (ao entrar ou ao ligar o PC)"),
+        StartupSource.Service => L.T("Serviços de terceiros (início automático)"),
+        _ => L.T("Programas que abrem ao entrar no Windows")
     };
 
     public string SourceText => Source switch
     {
-        StartupSource.RunUser => "Registro do usuário (Run)",
-        StartupSource.RunMachine => "Registro da máquina (Run)",
-        StartupSource.RunMachine32 => "Registro da máquina, 32 bits (Run)",
-        StartupSource.FolderUser => "Pasta Inicializar do usuário",
-        StartupSource.FolderCommon => "Pasta Inicializar de todos os usuários",
-        StartupSource.Task => "Tarefa agendada",
-        StartupSource.Service => "Serviço do Windows",
+        StartupSource.RunUser => L.T("Registro do usuário (Run)"),
+        StartupSource.RunMachine => L.T("Registro da máquina (Run)"),
+        StartupSource.RunMachine32 => L.T("Registro da máquina, 32 bits (Run)"),
+        StartupSource.FolderUser => L.T("Pasta Inicializar do usuário"),
+        StartupSource.FolderCommon => L.T("Pasta Inicializar de todos os usuários"),
+        StartupSource.Task => L.T("Tarefa agendada"),
+        StartupSource.Service => L.T("Serviço do Windows"),
         _ => ""
     };
 
@@ -316,7 +316,7 @@ public static class StartupService
                     dynamic folder = svc.GetFolder(idx <= 0 ? "\\" : path[..idx]);
                     dynamic task = folder.GetTask(path[(idx + 1)..]);
                     task.Enabled = enabled;
-                    return (bool)task.Enabled == enabled ? null : "o Agendador não aceitou a alteração";
+                    return (bool)task.Enabled == enabled ? null : L.T("o Agendador não aceitou a alteração");
                 }
                 case StartupSource.Service:
                 {
@@ -336,7 +336,7 @@ public static class StartupService
                         mode = "demand";
                     }
                     var (code, output) = ProcessUtil.Run("sc.exe", "config \"" + item.Location + "\" start= " + mode, 30000);
-                    if (code != 0) return output.Trim().Length > 0 ? output.Trim() : "sc config retornou " + code;
+                    if (code != 0) return output.Trim().Length > 0 ? output.Trim() : L.T("sc config retornou ") + code;
                     if (enabled) settings.DisabledServices.RemoveAll(d => d.Name.Equals(item.Location, StringComparison.OrdinalIgnoreCase));
                     SettingsService.Save();
                     return null;
@@ -344,7 +344,7 @@ public static class StartupService
                 default:
                 {
                     using var k = RegistryPath.Open(item.ApprovedKey, writable: true) ?? CreateKey(item.ApprovedKey);
-                    if (k is null) return "não foi possível abrir " + item.ApprovedKey;
+                    if (k is null) return L.T("não foi possível abrir ") + item.ApprovedKey;
                     var data = new byte[12];
                     if (enabled) data[0] = 0x02;
                     else
@@ -357,8 +357,8 @@ public static class StartupService
                 }
             }
         }
-        catch (UnauthorizedAccessException) { return "acesso negado (execute como administrador)"; }
-        catch (System.Security.SecurityException) { return "acesso negado (execute como administrador)"; }
+        catch (UnauthorizedAccessException) { return L.T("acesso negado (execute como administrador)"); }
+        catch (System.Security.SecurityException) { return L.T("acesso negado (execute como administrador)"); }
         catch (Exception ex) { return ex.Message; }
     }
 
@@ -371,7 +371,7 @@ public static class StartupService
     /// <summary>Remove a entrada (com backup). Serviços não são excluídos aqui.</summary>
     public static string? Delete(StartupItem item)
     {
-        var session = new BackupSession(Path.Combine(Log.BackupDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss") + " Inicialização"), "Inicialização: " + item.Name);
+        var session = new BackupSession(Path.Combine(Log.BackupDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss") + L.T(" Inicialização")), L.T("Inicialização: ") + item.Name);
         try
         {
             switch (item.Source)
@@ -380,8 +380,8 @@ public static class StartupService
                 case StartupSource.RunMachine:
                 case StartupSource.RunMachine32:
                 {
-                    if (!RemovalService.BackupKey(item.Location, session, label: "Inicialização: \"" + item.ValueName + "\" em " + item.Location, onlyValue: item.ValueName))
-                        return "não foi possível fazer o backup da chave Run";
+                    if (!RemovalService.BackupKey(item.Location, session, label: L.T("Inicialização: \"") + item.ValueName + L.T("\" em ") + item.Location, onlyValue: item.ValueName))
+                        return L.T("não foi possível fazer o backup da chave Run");
                     using (var k = RegistryPath.Open(item.Location, writable: true)) k?.DeleteValue(item.ValueName, false);
                     using (var a = RegistryPath.Open(item.ApprovedKey, writable: true)) a?.DeleteValue(item.ValueName, false);
                     return null;
@@ -396,15 +396,15 @@ public static class StartupService
                 }
                 case StartupSource.Task:
                 {
-                    if (!RemovalService.BackupTask(item.Location, session)) return "não foi possível fazer o backup da tarefa";
+                    if (!RemovalService.BackupTask(item.Location, session)) return L.T("não foi possível fazer o backup da tarefa");
                     var (code, output) = ProcessUtil.Run("schtasks.exe", "/Delete /TN \"" + item.Location + "\" /F", 30000);
                     return code == 0 ? null : output.Trim();
                 }
                 default:
-                    return "serviços não são excluídos aqui: desinstale o programa na página Programas";
+                    return L.T("serviços não são excluídos aqui: desinstale o programa na página Programas");
             }
         }
-        catch (UnauthorizedAccessException) { return "acesso negado (execute como administrador)"; }
+        catch (UnauthorizedAccessException) { return L.T("acesso negado (execute como administrador)"); }
         catch (Exception ex) { return ex.Message; }
         finally { session.Save(); }
     }
