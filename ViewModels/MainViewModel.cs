@@ -17,8 +17,12 @@ public sealed class MainViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _loadCts;
     private InstalledApp? _resultsApp;
-    /// <summary>Resultados da desinstalação em lote: nome do programa → programa (null quando é um programa só).</summary>
-    private Dictionary<string, InstalledApp>? _batchApps;
+    /// <summary>Programas dos resultados em lote (null quando é um programa só).</summary>
+    private IReadOnlyList<InstalledApp>? _batchApps;
+    /// <summary>Programas do lote removidos à força, por não terem desinstalador que funcione.</summary>
+    private HashSet<string> _batchForced = [];
+    /// <summary>O lote só varreu: os programas continuam instalados.</summary>
+    private bool _batchScanOnly;
     private bool _resultsForceRemoval;
 
     public MainViewModel()
@@ -29,7 +33,8 @@ public sealed class MainViewModel : ObservableObject
 
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy && !IsLoading);
         BatchUninstallCommand = new RelayCommand(() => _ = BatchUninstallAsync(), () => CheckedCount > 0 && !IsBusy);
-        ClearCheckedCommand = new RelayCommand(() => { foreach (var a in Apps) a.IsChecked = false; }, () => CheckedCount > 0);
+        BatchScanCommand = new RelayCommand(() => _ = BatchScanAsync(), () => CheckedCount > 0 && !IsBusy);
+        ClearCheckedCommand = new RelayCommand(() => SetChecked(Apps, false), () => CheckedCount > 0);
         UninstallCommand = new RelayCommand(() => _ = UninstallFlowAsync(scanOnly: false, forceRemoval: false), () => SelectedApp is not null && !IsBusy);
         ScanOnlyCommand = new RelayCommand(() => _ = UninstallFlowAsync(scanOnly: true, forceRemoval: false), () => SelectedApp is not null && !IsBusy);
         ForceRemoveCommand = new RelayCommand(() => _ = UninstallFlowAsync(scanOnly: false, forceRemoval: true), () => SelectedApp is not null && !IsBusy);
@@ -94,7 +99,11 @@ public sealed class MainViewModel : ObservableObject
         SelectNoneCommand = new RelayCommand(() => SetSelection(_ => false));
         SelectSafeCommand = new RelayCommand(() => SetSelection(i => i.Confidence != Confidence.Low));
         RemoveSelectedCommand = new RelayCommand(() => _ = RemoveSelectedAsync(), () => IsResultsOpen && !IsBusy && Leftovers.Any(i => i.IsSelected && !IsDone(i)));
-        RescanCommand = new RelayCommand(() => { if (_resultsApp is not null) _ = ScanAndShowAsync(_resultsApp, _resultsForceRemoval); }, () => _resultsApp is not null && !IsBusy);
+        RescanCommand = new RelayCommand(() =>
+        {
+            if (_resultsApp is not null) _ = ScanAndShowAsync(_resultsApp, _resultsForceRemoval);
+            else if (_batchApps is not null) _ = ScanBatchAndShowAsync(_batchApps, _batchForced, _batchScanOnly);
+        }, () => (_resultsApp is not null || _batchApps is not null) && !IsBusy);
         OpenLogCommand = new RelayCommand(() => ProcessUtil.OpenFolder(Log.LogDirectory));
 
         OpenBackupsCommand = new RelayCommand(() => { Directory.CreateDirectory(Log.BackupDirectory); ProcessUtil.OpenFolder(Log.BackupDirectory); });
@@ -231,6 +240,7 @@ public sealed class MainViewModel : ObservableObject
         CountText = shown == total
             ? total + L.T(" aplicativos • ") + Format.Bytes(bytes)
             : shown + L.T(" de ") + total + L.T(" aplicativos");
+        OnPropertyChanged(nameof(AllVisibleChecked));
     }
 
     // ------------------------------------------------------------------------------------------------ options
@@ -331,6 +341,7 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand RefreshCommand { get; }
     public RelayCommand UninstallCommand { get; }
     public RelayCommand BatchUninstallCommand { get; }
+    public RelayCommand BatchScanCommand { get; }
     public RelayCommand ClearCheckedCommand { get; }
 
     private int _checkedCount;
@@ -338,10 +349,43 @@ public sealed class MainViewModel : ObservableObject
     public bool HasChecked => CheckedCount > 0;
     public string CheckedText => L.P(CheckedCount, "{0} programa marcado", "{0} programas marcados");
 
+    private bool _settingChecks;
+
     private void OnAppChecked(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(InstalledApp.IsChecked)) CheckedCount = Apps.Count(a => a.IsChecked);
+        if (e.PropertyName == nameof(InstalledApp.IsChecked) && !_settingChecks) UpdateChecked();
     }
+
+    private void UpdateChecked()
+    {
+        CheckedCount = Apps.Count(a => a.IsChecked);
+        OnPropertyChanged(nameof(AllVisibleChecked));
+    }
+
+    private void SetChecked(IEnumerable<InstalledApp> apps, bool value)
+    {
+        _settingChecks = true;
+        try { foreach (var a in apps) a.IsChecked = value; }
+        finally { _settingChecks = false; }
+        UpdateChecked();
+    }
+
+    /// <summary>Programas que "marcar todos" alcança: os visíveis na pesquisa e no filtro atuais, menos o próprio LiberaEspaço.</summary>
+    private List<InstalledApp> CheckableApps() => AppsView.Cast<InstalledApp>().Where(a => a.Name != "LiberaEspaço").ToList();
+
+    /// <summary>Caixa do cabeçalho da lista: true = todos os visíveis marcados, false = nenhum, null = alguns.</summary>
+    public bool? AllVisibleChecked
+    {
+        get
+        {
+            var apps = CheckableApps();
+            var n = apps.Count(a => a.IsChecked);
+            return n == 0 ? false : n == apps.Count ? true : null;
+        }
+        // o WPF manda false ao clicar numa caixa parcial; aqui parcial vira "todos"
+        set => SetChecked(CheckableApps(), AllVisibleChecked != true);
+    }
+
     public RelayCommand ScanOnlyCommand { get; }
     public RelayCommand ForceRemoveCommand { get; }
     public RelayCommand GoogleCommand { get; }
@@ -440,7 +484,7 @@ public sealed class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var cancelledByUser = false;
+            var notRemoved = false;
             if (!scanOnly && !forceRemoval)
             {
                 BusyTitle = L.T("Desinstalando ") + app.Name;
@@ -459,11 +503,16 @@ public sealed class MainViewModel : ObservableObject
                     forceRemoval = true;
                     IsBusy = true;
                 }
-                else if (outcome.ExitCode == 1602)
+                else if (outcome.Result == UninstallResult.Interrupted) ct.ThrowIfCancellationRequested();
+                else if (outcome.Result != UninstallResult.Removed)
                 {
-                    cancelledByUser = true;
+                    notRemoved = true;
                     IsBusy = false;
-                    if (!ConfirmDialog.Show(Owner, L.T("Desinstalação cancelada"), L.T("O desinstalador foi cancelado. Deseja mesmo assim varrer resquícios deste programa?"), "Varrer")) return;
+                    var cancelled = outcome.Result == UninstallResult.Cancelled;
+                    if (!ConfirmDialog.Show(Owner, cancelled ? L.T("Desinstalação cancelada") : L.T("O programa continua instalado"),
+                            cancelled ? L.T("O desinstalador foi cancelado. Deseja mesmo assim varrer resquícios deste programa?")
+                                      : outcome.Message + "\n\n" + L.T("A varredura vai listar arquivos que o programa ainda usa. Deseja varrer mesmo assim?"),
+                            L.T("Varrer"), danger: !cancelled)) return;
                     IsBusy = true;
                 }
             }
@@ -472,16 +521,10 @@ public sealed class MainViewModel : ObservableObject
             {
                 BusyTitle = L.T("Preparando remoção forçada");
                 BusyText = L.T("Finalizando processos do programa…");
-                await Task.Run(() =>
-                {
-                    if (app.InstallLocation.Length > 0 && Directory.Exists(app.InstallLocation)) ProcessUtil.KillProcessesUnder(app.InstallLocation);
-                    var (exe, _) = CommandLine.Split(Environment.ExpandEnvironmentVariables(app.UninstallString));
-                    var dir = Path.IsPathRooted(exe) ? Path.GetDirectoryName(exe) : null;
-                    if (dir is not null && Directory.Exists(dir) && !dir.Contains("\\Windows", StringComparison.OrdinalIgnoreCase)) ProcessUtil.KillProcessesUnder(dir);
-                }, ct);
+                await Task.Run(() => KillAppProcesses(app), ct);
             }
 
-            if (!scanOnly && !cancelledByUser) SettingsService.AddUninstalled(1);
+            if (!scanOnly && !notRemoved) SettingsService.AddUninstalled(1);
             await ScanCoreAsync(app, forceRemoval, ct);
         }
         catch (OperationCanceledException)
@@ -553,13 +596,16 @@ public sealed class MainViewModel : ObservableObject
         if (selected.Count == 0) return;
 
         var force = ForceMode || _resultsForceRemoval;
+        bool ForceFor(string owner) => force || _batchForced.Contains(owner);
+        var stillInstalled = app is null && _batchScanOnly;
         var bytes = selected.Sum(i => i.SizeBytes);
         var lowCount = selected.Count(i => i.Confidence == Confidence.Low);
         var msg = L.T("Remover permanentemente ") + selected.Count + L.T(" itens de ") + resultsName + (bytes > 0 ? " (" + Format.Bytes(bytes) + ")" : "") + "?" +
                   L.T("\n\nArquivos e pastas são excluídos definitivamente (não vão para a Lixeira). Chaves de registro são exportadas para backup antes da exclusão.") +
                   (lowCount > 0 ? L.T("\n\nAtenção: ") + lowCount + L.T(" itens de confiança BAIXA estão marcados. Confira se realmente pertencem ao programa.") : "") +
-                  (force ? L.T("\n\nModo forçado: processos em uso serão finalizados, a posse dos arquivos será tomada e o que não puder ser apagado agora será agendado para a próxima reinicialização.") : "");
-        if (!ConfirmDialog.Ask("programs.remove-leftovers", L.T("Confirmar remoção"), msg, L.T("Remover ") + selected.Count + L.T(" itens"), danger: true)) return;
+                  (stillInstalled ? "\n\n" + L.T("ATENÇÃO: estes programas não foram desinstalados. Remover estes itens pode fazer com que parem de funcionar.") : "") +
+                  (force || (app is null && selected.Any(i => ForceFor(i.Owner))) ? L.T("\n\nModo forçado: processos em uso serão finalizados, a posse dos arquivos será tomada e o que não puder ser apagado agora será agendado para a próxima reinicialização.") : "");
+        if (!ConfirmDialog.Ask(stillInstalled ? "programs.remove-scanned" : "programs.remove-leftovers", L.T("Confirmar remoção"), msg, L.T("Remover ") + selected.Count + L.T(" itens"), danger: true)) return;
 
         _cts = new CancellationTokenSource();
         IsBusy = true;
@@ -576,7 +622,7 @@ public sealed class MainViewModel : ObservableObject
                 summary = new RemovalSummary();
                 foreach (var group in selected.GroupBy(i => i.Owner))
                 {
-                    var part = await RemovalService.RemoveAsync(group.ToList(), force, group.Key, progress, _cts.Token);
+                    var part = await RemovalService.RemoveAsync(group.ToList(), ForceFor(group.Key), group.Key, progress, _cts.Token);
                     summary.Removed += part.Removed;
                     summary.Scheduled += part.Scheduled;
                     summary.Failed += part.Failed;
@@ -604,6 +650,22 @@ public sealed class MainViewModel : ObservableObject
         finally { IsBusy = false; _cts = null; }
     }
 
+    /// <summary>Finaliza os processos do programa antes da remoção forçada.</summary>
+    private static void KillAppProcesses(InstalledApp app)
+    {
+        // uma pasta rasa demais ("C:\", "C:\Program Files") finalizaria processos de outros programas
+        static bool Specific(string dir) => dir.TrimEnd('\\').Count(c => c == '\\') >= 2 && !dir.Contains("\\Windows", StringComparison.OrdinalIgnoreCase);
+
+        if (Directory.Exists(app.InstallLocation) && Specific(app.InstallLocation)) ProcessUtil.KillProcessesUnder(app.InstallLocation);
+        var (exe, _) = CommandLine.Split(Environment.ExpandEnvironmentVariables(app.UninstallString));
+        var dir = Path.IsPathRooted(exe) ? Path.GetDirectoryName(exe) : null;
+        if (dir is not null && Directory.Exists(dir) && Specific(dir)) ProcessUtil.KillProcessesUnder(dir);
+    }
+
+    /// <summary>"• A\n• B\n… e mais 3"</summary>
+    private static string BulletList(IReadOnlyCollection<string> names, int max = 12)
+        => string.Join("\n", names.Take(max).Select(n => "• " + n)) + (names.Count > max ? "\n" + L.F("… e mais {0}", names.Count - max) : "");
+
     /// <summary>Desinstala os programas marcados, um depois do outro, e varre os resquícios de todos juntos.</summary>
     private async Task BatchUninstallAsync()
     {
@@ -617,78 +679,83 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var msg = L.F("Desinstalar {0} programas, um depois do outro?", apps.Count) + "\n\n" +
-                  string.Join("\n", apps.Take(12).Select(a => "• " + a.Name)) + (apps.Count > 12 ? "\n" + L.F("… e mais {0}", apps.Count - 12) : "") + "\n\n" +
+                  BulletList(apps.Select(a => a.Name).ToList()) + "\n\n" +
                   (QuietMode ? L.T("Modo silencioso ativado: cada desinstalador tentará rodar sem perguntas.")
                              : L.T("O desinstalador de cada fabricante será aberto; siga as instruções de cada um.")) + "\n\n" +
                   L.T("No fim, os resquícios de todos são varridos juntos para você revisar antes de remover.");
         if (!ConfirmDialog.Ask("programs.batch-uninstall", L.T("Desinstalar em lote"), msg, L.F("Desinstalar {0}", apps.Count), danger: true)) return;
 
         _cts = new CancellationTokenSource();
-        var ct = _cts.Token;
         IsBusy = true;
         var done = new List<InstalledApp>();
+        var broken = new List<(InstalledApp App, string Message)>();
+        var forced = new List<InstalledApp>();
         var problems = new List<string>();
         try
         {
             var n = 0;
             foreach (var app in apps)
             {
-                ct.ThrowIfCancellationRequested();
+                if (_cts.IsCancellationRequested) break;
                 n++;
                 BusyTitle = L.F("Desinstalando {0} de {1}: {2}", n, apps.Count, app.Name);
                 BusyText = app.Kind == AppKind.StoreApp ? L.T("Removendo o pacote da Microsoft Store…") : L.T("Aguardando o desinstalador do fabricante terminar…");
-                var outcome = await UninstallService.RunAsync(app, QuietMode, ct);
+                var outcome = await UninstallService.RunAsync(app, QuietMode, _cts.Token);
                 app.IsChecked = false;
-                if (!outcome.Started) problems.Add(app.Name + ": " + outcome.Message);
-                else if (outcome.ExitCode == 1602) problems.Add(app.Name + ": " + L.T("desinstalação cancelada"));
-                else
+                Log.Info("Lote: " + app.Name + " → " + outcome.Result + ": " + outcome.Message);
+                switch (outcome.Result)
                 {
-                    done.Add(app);
-                    SettingsService.AddUninstalled(1);
-                }
-                Log.Info("Lote: " + app.Name + " → " + outcome.Message);
-            }
-
-            var started = DateTime.Now;
-            var all = new List<LeftoverItem>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var progress = new Progress<string>(t => BusyText = t);
-            foreach (var app in done)
-            {
-                ct.ThrowIfCancellationRequested();
-                BusyTitle = L.T("Varredura profunda: ") + app.Name;
-                foreach (var i in await LeftoverScanner.ScanAsync(app, progress, ct))
-                {
-                    // um mesmo resquício encontrado para dois programas fica com o primeiro
-                    if (!seen.Add(i.Kind + "|" + i.Path + "|" + i.ValueName)) continue;
-                    i.Owner = app.Name;
-                    all.Add(i);
+                    case UninstallResult.Removed:
+                        done.Add(app);
+                        SettingsService.AddUninstalled(1);
+                        break;
+                    case UninstallResult.NotStarted: broken.Add((app, outcome.Message)); break;
+                    case UninstallResult.Cancelled: problems.Add(app.Name + ": " + L.T("desinstalação cancelada")); break;
+                    case UninstallResult.Interrupted: problems.Add(app.Name + ": " + L.T("interrompido; o desinstalador pode continuar aberto")); break;
+                    default: problems.Add(app.Name + ": " + outcome.Message); break;
                 }
             }
 
-            _resultsApp = null;
-            _batchApps = done.GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First());
-            _resultsForceRemoval = false;
-            ResultsIsForce = ForceMode;
-            Leftovers.Clear();
-            foreach (var i in all)
+            var cancelled = _cts.IsCancellationRequested;
+            if (broken.Count > 0 && !cancelled && ConfirmDialog.Show(Owner, L.T("Desinstalador indisponível"),
+                    L.P(broken.Count, "{0} programa está sem um desinstalador que funcione:", "{0} programas estão sem um desinstalador que funcione:") + "\n\n" +
+                    BulletList(broken.Select(b => b.App.Name).ToList()) +
+                    L.T("\n\nDeseja remover à força? Processos serão finalizados e os arquivos e registros do programa serão apagados diretamente."),
+                    L.T("Remover à força"), danger: true))
             {
-                i.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LeftoverItem.IsSelected)) UpdateResultsSummary(); };
-                Leftovers.Add(i);
+                BusyTitle = L.T("Preparando remoção forçada");
+                BusyText = L.T("Finalizando processos do programa…");
+                forced.AddRange(broken.Select(b => b.App));
+                await Task.Run(() => forced.ForEach(KillAppProcesses));
+                SettingsService.AddUninstalled(forced.Count);
             }
-            RemovalReport = "";
-            ResultsTitle = L.F("Resquícios de {0} programas", done.Count);
-            var bytes = all.Sum(i => i.SizeBytes);
-            ResultsSubtitle = (all.Count == 0
-                    ? L.T("Nenhum resquício encontrado.")
-                    : L.F("{0} itens encontrados em {1:0.#} s", all.Count, (DateTime.Now - started).TotalSeconds) + (bytes > 0 ? " • " + Format.Bytes(bytes) + " " + L.T("em disco") : "") +
-                      ". " + L.T("Cada item mostra a qual programa pertence. Itens de confiança baixa vêm desmarcados.")) +
-                (problems.Count > 0 ? "\n" + L.T("Não desinstalados: ") + string.Join("; ", problems) : "");
-            UpdateResultsSummary();
-            IsResultsOpen = true;
-            StatusText = L.F("Lote concluído: {0} de {1} programas desinstalados, {2} resquícios encontrados.", done.Count, apps.Count, all.Count);
+            else problems.AddRange(broken.Select(b => b.App.Name + ": " + b.Message.ReplaceLineEndings(" ")));
+
+            var targets = done.Concat(forced).ToList();
+            if (cancelled)
+            {
+                StatusText = L.T("Desinstalação em lote cancelada.");
+                // o que já foi desinstalado não pode ficar sem a varredura: a lista de programas não o mostra mais
+                if (targets.Count == 0 || !ConfirmDialog.Show(Owner, L.T("Desinstalação em lote cancelada."),
+                        L.P(targets.Count, "{0} programa já tinha sido desinstalado:", "{0} programas já tinham sido desinstalados:") + "\n\n" +
+                        BulletList(targets.Select(a => a.Name).ToList()) + "\n\n" + L.T("Deseja varrer os resquícios deles?"),
+                        L.T("Varrer"), cancelText: L.T("Agora não"))) return;
+                _cts = new CancellationTokenSource();
+            }
+
+            if (targets.Count == 0)
+            {
+                StatusText = L.T("Nenhum programa foi desinstalado.");
+                ConfirmDialog.Show(Owner, L.T("Nenhum programa foi desinstalado."), BulletList(problems), "OK", info: true);
+                return;
+            }
+
+            // o nome identifica o dono do resquício: se um homônimo foi desinstalado normalmente, vale a remoção normal
+            var forcedNames = forced.Select(a => a.Name).Except(done.Select(a => a.Name)).ToHashSet();
+            var found = await ScanBatchCoreAsync(targets, forcedNames, scanOnly: false, problems, _cts.Token);
+            StatusText = L.F("Lote concluído: {0} de {1} programas desinstalados, {2} resquícios encontrados.", targets.Count, apps.Count, found);
         }
-        catch (OperationCanceledException) { StatusText = L.T("Desinstalação em lote cancelada."); }
+        catch (OperationCanceledException) { StatusText = L.T("Varredura cancelada."); }
         catch (Exception ex)
         {
             Log.Error("Falha na desinstalação em lote", ex);
@@ -700,6 +767,91 @@ public sealed class MainViewModel : ObservableObject
             _cts = null;
             _ = LoadAsync();
         }
+    }
+
+    /// <summary>Procura os resquícios dos programas marcados sem executar nenhum desinstalador.</summary>
+    private async Task BatchScanAsync()
+    {
+        var apps = Apps.Where(a => a.IsChecked).ToList();
+        if (apps.Count == 0 || IsBusy) return;
+        if (apps.Count == 1)
+        {
+            SelectedApp = apps[0];
+            await UninstallFlowAsync(scanOnly: true, forceRemoval: false);
+            return;
+        }
+        await ScanBatchAndShowAsync(apps, [], scanOnly: true);
+    }
+
+    private async Task ScanBatchAndShowAsync(IReadOnlyList<InstalledApp> apps, HashSet<string> forced, bool scanOnly)
+    {
+        if (IsBusy) return;
+        _cts = new CancellationTokenSource();
+        IsBusy = true;
+        try
+        {
+            var found = await ScanBatchCoreAsync(apps, forced, scanOnly, [], _cts.Token);
+            StatusText = L.F("Varredura de {0} programas concluída: {1} itens encontrados.", apps.Count, found);
+        }
+        catch (OperationCanceledException) { StatusText = L.T("Varredura cancelada."); }
+        catch (Exception ex) { Log.Error("Falha na varredura em lote", ex); StatusText = L.T("Erro: ") + ex.Message; }
+        finally { IsBusy = false; _cts = null; }
+    }
+
+    /// <summary>Varre vários programas e mostra tudo numa lista só, cada item com o seu dono. Devolve quantos itens achou.</summary>
+    private async Task<int> ScanBatchCoreAsync(IReadOnlyList<InstalledApp> apps, HashSet<string> forced, bool scanOnly, List<string> problems, CancellationToken ct)
+    {
+        var started = DateTime.Now;
+        var all = new List<LeftoverItem>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var progress = new Progress<string>(t => BusyText = t);
+        var scanned = 0;
+        try
+        {
+            foreach (var app in apps)
+            {
+                BusyTitle = L.F("Varredura {0} de {1}: {2}", scanned + 1, apps.Count, app.Name);
+                foreach (var i in await LeftoverScanner.ScanAsync(app, progress, ct))
+                {
+                    // um mesmo resquício encontrado para dois programas fica com o primeiro
+                    if (!seen.Add(i.Key)) continue;
+                    i.Owner = app.Name;
+                    // o programa continua instalado: só entra na remoção o que o usuário marcar
+                    if (scanOnly) i.IsSelected = false;
+                    all.Add(i);
+                }
+                scanned++;
+            }
+        }
+        // cancelada no meio: mostra o que já foi encontrado
+        catch (OperationCanceledException) when (scanned > 0) { }
+
+        _resultsApp = null;
+        _batchApps = apps;
+        _batchForced = forced;
+        _batchScanOnly = scanOnly;
+        _resultsForceRemoval = false;
+        ResultsIsForce = ForceMode || forced.Count > 0;
+        Leftovers.Clear();
+        foreach (var i in all)
+        {
+            i.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LeftoverItem.IsSelected)) UpdateResultsSummary(); };
+            Leftovers.Add(i);
+        }
+        RemovalReport = "";
+        ResultsTitle = scanOnly ? L.F("Itens de {0} programas", apps.Count) : L.P(apps.Count, "Resquícios de {0} programa", "Resquícios de {0} programas");
+        var bytes = all.Sum(i => i.SizeBytes);
+        ResultsSubtitle = (all.Count == 0
+                ? L.T("Nenhum resquício encontrado.")
+                : L.F("{0} itens encontrados em {1:0.#} s", all.Count, (DateTime.Now - started).TotalSeconds) + (bytes > 0 ? " • " + Format.Bytes(bytes) + " " + L.T("em disco") : "") +
+                  ". " + (scanOnly
+                      ? L.T("Nada foi desinstalado: a lista inclui arquivos em uso pelos programas e vem toda desmarcada.")
+                      : L.T("Cada item mostra a qual programa pertence. Itens de confiança baixa vêm desmarcados."))) +
+            (scanned < apps.Count ? "\n" + L.F("Varredura interrompida: {0} de {1} programas verificados.", scanned, apps.Count) : "") +
+            (problems.Count > 0 ? "\n" + L.T("Não desinstalados: ") + string.Join("; ", problems) : "");
+        UpdateResultsSummary();
+        IsResultsOpen = true;
+        return all.Count;
     }
 
     private async Task CreateRestorePointAsync()

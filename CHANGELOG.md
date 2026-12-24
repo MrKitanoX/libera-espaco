@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0 — 2026-12-23
+
+### Correções importantes
+- Um programa só conta como desinstalado quando sai de verdade. Antes, um desinstalador que falhava (por exemplo, MSI com
+  código 1603) ou em que o usuário desistia no meio era tratado como sucesso, e os arquivos do programa ainda instalado
+  podiam ser oferecidos como resquícios. Vale para um programa só e para o lote.
+- Cancelar a desinstalação em lote não perde mais a limpeza: o LiberaEspaço oferece varrer os programas que já tinham sido
+  desinstalados. Cancelar durante a varredura mostra o que já foi encontrado.
+- A remoção à força não finaliza mais processos quando a pasta registrada pelo programa é genérica demais (como
+  `C:\Program Files`).
+
+### Novidades
+- **Marcar todos**: caixa no cabeçalho da lista que marca ou desmarca todos os programas visíveis na pesquisa e no filtro.
+- **Só varrer em lote**: procura resquícios de todos os programas marcados sem desinstalar nenhum. Os itens vêm desmarcados.
+- **Remover à força em lote**: no fim do lote, os programas sem desinstalador que funcione podem ser removidos à força de
+  uma vez. O modo forçado vale só para eles.
+- "Varrer novamente" também funciona nos resultados em lote.
+
 ## 1.3.0 — 2026-12-04
 
 - Nova página **Início**: espaço livre de cada unidade, alertas com atalhos (disco quase cheio, o que dá para limpar, muitos programas na inicialização, limpeza automática desligada, backups grandes) e o quanto o LiberaEspaço já liberou.

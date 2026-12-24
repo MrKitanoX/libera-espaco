@@ -11,9 +11,9 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>LiberaEspaco</AssemblyName>
     <RootNamespace>LiberaEspaco</RootNamespace>
-    <Version>1.3.0</Version>
-    <FileVersion>1.3.0.0</FileVersion>
-    <AssemblyVersion>1.3.0.0</AssemblyVersion>
+    <Version>1.4.0</Version>
+    <FileVersion>1.4.0.0</FileVersion>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
     <Authors>MrKitanoX</Authors>
     <Company>MrKitanoX</Company>
     <Copyright>© 2026 MrKitanoX</Copyright>

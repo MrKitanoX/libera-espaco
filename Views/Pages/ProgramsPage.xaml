@@ -215,6 +215,13 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Style="{StaticResource GhostButton}" Content="{l:T 'Limpar seleção'}" Command="{Binding ClearCheckedCommand}"/>
+                                <Button Command="{Binding BatchScanCommand}" Margin="8,0,0,0" AutomationProperties.Name="Só varrer marcados"
+                                        ToolTip="{l:T 'Procura resquícios dos programas marcados sem desinstalar nenhum'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE773;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{l:T 'Só varrer'}"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource DangerButton}" Command="{Binding BatchUninstallCommand}" Margin="8,0,0,0" AutomationProperties.Name="Desinstalar marcados">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
@@ -232,6 +239,8 @@
                             <ColumnDefinition Width="90"/>
                             <ColumnDefinition Width="96"/>
                         </Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{Binding AllVisibleChecked}" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                  ToolTip="{l:T 'Marcar ou desmarcar todos os programas visíveis na lista'}" AutomationProperties.Name="{l:T 'Marcar todos'}"/>
                         <TextBlock Grid.Column="1" Text="{Binding CountText}" Style="{StaticResource Label}" Margin="4,0,0,0"/>
                         <TextBlock Grid.Column="2" Text="{l:T 'VERSÃO'}" Style="{StaticResource Label}" Margin="0"/>
                         <TextBlock Grid.Column="3" Text="{l:T 'TAMANHO'}" Style="{StaticResource Label}" Margin="0,0,10,0" HorizontalAlignment="Right"/>

@@ -4,10 +4,61 @@ using LiberaEspaco.Models;
 
 namespace LiberaEspaco.Services;
 
-public sealed record UninstallOutcome(bool Started, int ExitCode, string Message, bool RebootRequired = false);
+public enum UninstallResult
+{
+    /// <summary>O programa saiu (ou sai na próxima reinicialização).</summary>
+    Removed,
+    /// <summary>O desinstalador rodou, mas o programa continua instalado.</summary>
+    StillInstalled,
+    /// <summary>Cancelado no próprio desinstalador (código 1602).</summary>
+    Cancelled,
+    /// <summary>O desinstalador não existe ou não pôde ser iniciado.</summary>
+    NotStarted,
+    /// <summary>O usuário cancelou no LiberaEspaço enquanto o desinstalador rodava.</summary>
+    Interrupted
+}
+
+public sealed record UninstallOutcome(UninstallResult Result, int ExitCode, string Message, bool RebootRequired = false)
+{
+    public bool Started => Result != UninstallResult.NotStarted;
+}
 
 public static class UninstallService
 {
+    /// <summary>
+    /// Decide se o programa saiu mesmo. O código de saída sozinho não basta: desinstaladores NSIS/Inno devolvem 0 pelo
+    /// processo original mesmo quando o usuário desiste, e um MSI que falha (1603) deixa tudo instalado.
+    /// </summary>
+    internal static UninstallResult Classify(InstalledApp app, int exitCode, bool registered, Func<string, bool> fileExists)
+    {
+        if (app.Kind == AppKind.StoreApp) return exitCode == 0 ? UninstallResult.Removed : UninstallResult.StillInstalled;
+        // 3010/1641: falta só reiniciar; 1605: o Windows Installer já não conhece o produto (a entrada é um resquício)
+        if (!registered || exitCode is 3010 or 1641 or 1605) return UninstallResult.Removed;
+        if (exitCode == 1602) return UninstallResult.Cancelled;
+        // a entrada ficou, mas o desinstalador sumiu: o programa saiu e esqueceu a chave
+        var (exe, _) = CommandLine.Split(Environment.ExpandEnvironmentVariables(app.UninstallString));
+        return !app.IsWindowsInstaller && Path.IsPathRooted(exe) && !fileExists(exe) ? UninstallResult.Removed : UninstallResult.StillInstalled;
+    }
+
+    private static bool IsRegistered(InstalledApp app)
+    {
+        if (app.RegistryKey.Length == 0) return false;
+        using var k = RegistryPath.Open(app.RegistryKey);
+        return RegistryPath.ReadString(k, "DisplayName").Trim().Length > 0;
+    }
+
+    /// <summary>Classifica o resultado, dando alguns segundos para o desinstalador terminar de apagar a própria entrada.</summary>
+    private static async Task<UninstallResult> VerifyAsync(InstalledApp app, int exitCode, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(8);
+        while (true)
+        {
+            var result = Classify(app, exitCode, IsRegistered(app), File.Exists);
+            if (result != UninstallResult.StillInstalled || app.Kind == AppKind.StoreApp || DateTime.UtcNow >= deadline) return result;
+            await Task.Delay(500, ct);
+        }
+    }
+
     public static (string Exe, string Args, string Description) BuildCommand(InstalledApp app, bool quiet)
     {
         if (app.Kind == AppKind.StoreApp)
@@ -47,10 +98,10 @@ public static class UninstallService
     {
         var (exe, args, description) = BuildCommand(app, quiet);
         if (exe.Length == 0)
-            return new UninstallOutcome(false, -1, L.T("Este programa não possui comando de desinstalação registrado."));
+            return new UninstallOutcome(UninstallResult.NotStarted, -1, L.T("Este programa não possui comando de desinstalação registrado."));
 
         if (Path.IsPathRooted(exe) && !File.Exists(exe))
-            return new UninstallOutcome(false, -1, L.T("O desinstalador não foi encontrado em:\n") + exe);
+            return new UninstallOutcome(UninstallResult.NotStarted, -1, L.T("O desinstalador não foi encontrado em:\n") + exe);
 
         Log.Info("Executando desinstalador: " + description);
 
@@ -64,24 +115,34 @@ public static class UninstallService
         catch (Exception ex)
         {
             Log.Error("Falha ao iniciar desinstalador", ex);
-            return new UninstallOutcome(false, -1, L.T("Não foi possível iniciar o desinstalador: ") + ex.Message);
+            return new UninstallOutcome(UninstallResult.NotStarted, -1, L.T("Não foi possível iniciar o desinstalador: ") + ex.Message);
         }
-        if (process is null) return new UninstallOutcome(false, -1, L.T("O desinstalador não iniciou."));
+        if (process is null) return new UninstallOutcome(UninstallResult.NotStarted, -1, L.T("O desinstalador não iniciou."));
 
         int exitCode;
-        using (process)
+        UninstallResult result;
+        try
         {
-            try { await process.WaitForExitAsync(ct); }
-            catch (OperationCanceledException) { return new UninstallOutcome(true, -1, L.T("Cancelado pelo usuário.")); }
-            exitCode = SafeExitCode(process);
-        }
+            using (process)
+            {
+                await process.WaitForExitAsync(ct);
+                exitCode = SafeExitCode(process);
+            }
 
-        // Desinstaladores NSIS/Inno copiam-se para %TEMP% e o processo original encerra na hora.
-        await WaitForDetachedUninstallersAsync(exe, ct);
+            // Desinstaladores NSIS/Inno copiam-se para %TEMP% e o processo original encerra na hora.
+            await WaitForDetachedUninstallersAsync(exe, ct);
+            result = await VerifyAsync(app, exitCode, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // o desinstalador do fabricante pode continuar aberto: não dá para dizer que o programa saiu
+            return new UninstallOutcome(UninstallResult.Interrupted, -1, L.T("Cancelado pelo usuário."));
+        }
 
         var reboot = exitCode is 3010 or 1641;
         var msg = exitCode switch
         {
+            0 when result == UninstallResult.StillInstalled => L.T("O desinstalador terminou, mas o programa continua instalado."),
             0 => L.T("Desinstalador concluído."),
             3010 or 1641 => L.T("Desinstalador concluído; o Windows pede reinicialização."),
             1602 => L.T("Desinstalação cancelada pelo usuário no desinstalador."),
@@ -89,7 +150,7 @@ public static class UninstallService
             _ => L.T("Desinstalador encerrou com código ") + exitCode + "."
         };
         Log.Info(msg);
-        return new UninstallOutcome(true, exitCode, msg, reboot);
+        return new UninstallOutcome(result, exitCode, msg, reboot);
     }
 
     private static int SafeExitCode(Process p)
