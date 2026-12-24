@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: MrKitanoX.LiberaEspaco
+PackageVersion: 1.4.0
+PackageLocale: pt-BR
+Publisher: MrKitanoX
+PublisherUrl: https://github.com/MrKitanoX
+PublisherSupportUrl: https://github.com/MrKitanoX/libera-espaco/issues
+Author: MrKitanoX
+PackageName: LiberaEspaço
+PackageUrl: https://github.com/MrKitanoX/libera-espaco
+License: GPL-2.0
+LicenseUrl: https://github.com/MrKitanoX/libera-espaco/blob/main/LICENSE
+Copyright: © 2026 MrKitanoX
+ShortDescription: Desinstalador, limpador e otimizador para Windows 10/11.
+Description: |-
+  Desinstala programas e faz uma varredura profunda de resquícios (pastas, AppData, atalhos, registro, serviços,
+  tarefas agendadas e PATH), limpa temporários e caches, mostra o que ocupa o disco, encontra arquivos duplicados e
+  esquecidos, controla o que abre com o Windows, atualiza programas pelo winget e organiza o menu do botão direito.
+  Tudo que é removido fica com backup e pode ser restaurado. Em português e inglês.
+Moniker: liberaespaco
+Tags:
+- uninstaller
+- desinstalador
+- cleaner
+- limpeza
+- disk-space
+- duplicates
+- startup
+- registry
+- open-source
+ReleaseNotesUrl: https://github.com/MrKitanoX/libera-espaco/releases/tag/v1.4.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
