@@ -15,8 +15,10 @@ public sealed class StartupViewModel : PageViewModel
     {
         ItemsView = CollectionViewSource.GetDefaultView(Items);
         ItemsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(StartupItem.Group)));
-        ItemsView.SortDescriptions.Add(new SortDescription(nameof(StartupItem.Group), ListSortDirection.Ascending));
-        ItemsView.SortDescriptions.Add(new SortDescription(nameof(StartupItem.Name), ListSortDirection.Ascending));
+        Sort = new ListSort(ItemsView, o => ((StartupItem)o).Group, o => ((StartupItem)o).Name,
+            SortOption.By<StartupItem>(L.T("Nome"), i => i.Name),
+            SortOption.By<StartupItem>(L.T("Fabricante"), i => i.Publisher.Length > 0 ? i.Publisher : null),
+            SortOption.By<StartupItem>(L.T("Ativados primeiro"), i => i.IsEnabled, descending: true));
         ItemsView.Filter = o => o is StartupItem i && (Filter == StartupFilter.All || i.IsEnabled == (Filter == StartupFilter.Enabled)) && (SearchText.Length == 0 || SearchText.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).All(i.SearchBlob.Contains));
 
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy);
@@ -47,6 +49,7 @@ public sealed class StartupViewModel : PageViewModel
 
     public ObservableCollection<StartupItem> Items { get; } = [];
     public ICollectionView ItemsView { get; }
+    public ListSort Sort { get; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand ToggleCommand { get; }

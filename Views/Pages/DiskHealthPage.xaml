@@ -35,6 +35,11 @@
                 <DataTrigger Binding="{Binding IsHot}" Value="True"><Setter Property="Stroke" Value="{StaticResource WarnBrush}"/></DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="SpaceRing" TargetType="c:RingGauge" BasedOn="{StaticResource Ring}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFull}" Value="True"><Setter Property="Stroke" Value="{StaticResource DangerBrush}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
@@ -65,7 +70,10 @@
                     </StackPanel>
                 </DockPanel>
 
-                <TextBlock Text="{Binding Notice}" Style="{StaticResource StatCaption}" Margin="0,0,0,12" Visibility="{Binding Notice, Converter={StaticResource EmptyToVis}}"/>
+                <DockPanel Margin="0,0,0,12">
+                    <c:SortBox DockPanel.Dock="Right" DataContext="{Binding Sort}" Visibility="{Binding DataContext.CanSort, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="{Binding Notice}" Style="{StaticResource StatCaption}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <TextBlock Text="{l:T 'Nenhum disco encontrado. Clique em Atualizar leitura para tentar de novo.'}" Style="{StaticResource Dim}" Margin="0,8,0,20"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
 
@@ -94,40 +102,70 @@
                                     <TextBlock Text="{Binding Reason}" Style="{StaticResource StatCaption}" Margin="0,14,0,0"
                                                Visibility="{Binding ShowPlainReason, Converter={StaticResource BoolToVis}}"/>
 
-                                    <Grid Margin="0,20,0,0" Visibility="{Binding HasNumbers, Converter={StaticResource BoolToVis}}">
+                                    <Grid Margin="0,20,0,0" Visibility="{Binding ShowRings, Converter={StaticResource BoolToVis}}">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,36,0" ToolTip="{Binding LifeTip}" Background="Transparent">
-                                            <c:RingGauge Style="{StaticResource LifeRing}" Value="{Binding LifeValue, Mode=OneWay}" Text="{Binding LifeText, Mode=OneWay}"
-                                                         AutomationProperties.Name="{l:T 'Vida útil restante'}"/>
-                                            <TextBlock Text="{l:T 'Vida útil restante'}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <StackPanel MinWidth="112" Margin="0,0,24,0" Visibility="{Binding HasNumbers, Converter={StaticResource BoolToVis}}" Background="Transparent">
+                                                <c:RingGauge Style="{StaticResource LifeRing}" Value="{Binding LifeValue, Mode=OneWay}" Text="{Binding LifeText, Mode=OneWay}" AutomationProperties.Name="{l:T 'Vida útil restante'}"/>
+                                                <TextBlock Text="{l:T 'Vida útil restante'}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                                <TextBlock Text="{Binding LifeNote}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel MinWidth="112" Margin="0,0,24,0" Visibility="{Binding HasNumbers, Converter={StaticResource BoolToVis}}" Background="Transparent">
+                                                <c:RingGauge Style="{StaticResource TemperatureRing}" Value="{Binding TemperatureValue, Mode=OneWay}" Maximum="{Binding TemperatureLimit, Mode=OneWay}" Text="{Binding TemperatureText, Mode=OneWay}" AutomationProperties.Name="{l:T 'Temperatura'}"/>
+                                                <TextBlock Text="{l:T 'Temperatura'}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                                <TextBlock Text="{Binding TemperatureNote}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel MinWidth="112" Margin="0,0,24,0" ToolTip="{Binding SpaceTip}" Visibility="{Binding HasSpace, Converter={StaticResource BoolToVis}}" Background="Transparent">
+                                                <c:RingGauge Style="{StaticResource SpaceRing}" Value="{Binding SpaceValue, Mode=OneWay}" Text="{Binding SpaceText, Mode=OneWay}" AutomationProperties.Name="{l:T 'Espaço usado'}"/>
+                                                <TextBlock Text="{l:T 'Espaço usado'}" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                                                <TextBlock Text="{Binding SpaceNote}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                            </StackPanel>
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Margin="0,0,48,0" ToolTip="{Binding TemperatureTip}" Background="Transparent">
-                                            <c:RingGauge Style="{StaticResource TemperatureRing}" Value="{Binding TemperatureValue, Mode=OneWay}" Maximum="{Binding TemperatureLimit, Mode=OneWay}"
-                                                         Text="{Binding TemperatureText, Mode=OneWay}" AutomationProperties.Name="{l:T 'Temperatura'}"/>
-                                            <TextBlock Text="{l:T 'Temperatura'}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-                                        </StackPanel>
-                                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Main}" Focusable="False" VerticalAlignment="Center">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Margin="0,0,12,0">
-                                                        <TextBlock Text="{Binding Key}" Style="{StaticResource StatCaption}"/>
-                                                        <TextBlock Text="{Binding Value}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                        <Border Grid.Column="1" Style="{StaticResource InsetCard}" Padding="20,14" Visibility="{Binding HasChecks, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{l:T 'O que foi conferido'}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                                <ItemsControl ItemsSource="{Binding Checks}" Focusable="False">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,5,8,5">
+                                                                <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource OkBrush}" Margin="0,0,8,0"/>
+                                                                <TextBlock Text="{Binding}" FontSize="12.5" ToolTip="{Binding}"/>
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
                                     </Grid>
 
-                                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsExpanded}" HorizontalAlignment="Left" Margin="-12,12,0,-6">
+                                    <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="-4,16,-4,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Columns="{Binding FactColumns}"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource InsetCard}" Padding="14,10" Margin="4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                                                        <TextBlock Text="{Binding Value}" FontSize="17" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                                                        <TextBlock Text="{Binding Note}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding MissingText}" Style="{StaticResource StatCaption}" Margin="0,8,0,0" Visibility="{Binding MissingText, Converter={StaticResource EmptyToVis}}"/>
+
+                                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding IsExpanded}" HorizontalAlignment="Left" Margin="-12,10,0,-6"
+                                                  Visibility="{Binding HasAttributes, Converter={StaticResource BoolToVis}}">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{l:T 'Detalhes'}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                            <TextBlock Text="{l:T 'Todos os atributos SMART'}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
                                             <TextBlock FontSize="10" Margin="8,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
@@ -142,20 +180,6 @@
                                     </ToggleButton>
 
                                     <StackPanel Margin="0,16,0,4" Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}">
-                                        <ItemsControl ItemsSource="{Binding Details}" Focusable="False">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Margin="0,0,12,14">
-                                                        <TextBlock Text="{Binding Key}" Style="{StaticResource StatCaption}"/>
-                                                        <TextBlock Text="{Binding Value}" Margin="0,3,0,0"/>
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
                                         <StackPanel Visibility="{Binding HasAttributes, Converter={StaticResource BoolToVis}}">
                                             <Grid Margin="0,6,0,6">
                                                 <Grid.ColumnDefinitions>

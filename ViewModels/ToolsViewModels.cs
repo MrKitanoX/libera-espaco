@@ -13,6 +13,9 @@ public sealed class UpdatesViewModel : PageViewModel
 {
     public UpdatesViewModel()
     {
+        Sort = new ListSort(CollectionViewSource.GetDefaultView(Items), null, o => ((UpdateItem)o).Name,
+            SortOption.By<UpdateItem>(L.T("Nome"), i => i.Name),
+            SortOption.By<UpdateItem>(L.T("Pendentes primeiro"), i => i.Done));
         CheckCommand = new RelayCommand(() => _ = CheckAsync(false), () => !IsBusy);
         AcceptAndCheckCommand = new RelayCommand(() =>
         {
@@ -30,6 +33,7 @@ public sealed class UpdatesViewModel : PageViewModel
     protected override Task OnFirstShowAsync() => CheckAsync(false);
 
     public ObservableCollection<UpdateItem> Items { get; } = [];
+    public ListSort Sort { get; }
     public RelayCommand CheckCommand { get; }
     /// <summary>F5 procura de novo.</summary>
     public RelayCommand RefreshCommand => CheckCommand;
@@ -175,6 +179,14 @@ public sealed class ExtrasViewModel : PageViewModel
         ExtensionsView = CollectionViewSource.GetDefaultView(Extensions);
         ExtensionsView.Filter = o => o is BrowserExtension e && Matches(e.SearchBlob);
         ExtensionsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(BrowserExtension.Where)));
+        MenuSort = new ListSort(MenuView, null, o => ((ContextMenuItem)o).Name,
+            SortOption.By<ContextMenuItem>(L.T("Nome"), i => i.Name),
+            SortOption.By<ContextMenuItem>(L.T("Fabricante"), i => i.Publisher.Length > 0 ? i.Publisher : null),
+            SortOption.By<ContextMenuItem>(L.T("Ativos primeiro"), i => i.IsEnabled, descending: true));
+        ExtensionsSort = new ListSort(ExtensionsView, o => ((BrowserExtension)o).Where, o => ((BrowserExtension)o).Name,
+            SortOption.By<BrowserExtension>(L.T("Mais permissões"), e => e.RiskyPermissions.Count, descending: true),
+            SortOption.By<BrowserExtension>(L.T("Nome"), e => e.Name),
+            SortOption.By<BrowserExtension>(L.T("Ativos primeiro"), e => e.IsEnabled, descending: true));
 
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy);
         ToggleMenuCommand = new RelayCommand(p => ToggleMenu(p as ContextMenuItem), p => p is ContextMenuItem i && i.CanToggle);
@@ -202,6 +214,8 @@ public sealed class ExtrasViewModel : PageViewModel
     public ObservableCollection<BrowserExtension> Extensions { get; } = [];
     public ICollectionView MenuView { get; }
     public ICollectionView ExtensionsView { get; }
+    public ListSort MenuSort { get; }
+    public ListSort ExtensionsSort { get; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand ToggleMenuCommand { get; }
@@ -325,6 +339,10 @@ public sealed class BackupsViewModel : PageViewModel
 {
     public BackupsViewModel()
     {
+        Sort = new ListSort(CollectionViewSource.GetDefaultView(Sessions), null, o => ((BackupSessionVm)o).App,
+            SortOption.By<BackupSessionVm>(L.T("Data"), s => s.Created, descending: true),
+            SortOption.By<BackupSessionVm>(L.T("Nome"), s => s.App),
+            SortOption.By<BackupSessionVm>(L.T("Quantidade"), s => s.Items.Count, descending: true));
         RefreshCommand = new RelayCommand(Load, () => !IsBusy);
         RestoreSelectedCommand = new RelayCommand(() => _ = RestoreAsync(), () => !IsBusy && SelectedSession is not null && SelectedSession.Items.Any(i => i.IsSelected && i.CanRestore));
         SelectAllCommand = new RelayCommand(() => { foreach (var i in SelectedSession?.Items ?? []) i.IsSelected = i.CanRestore && i.Hint.Length == 0; RelayCommand.Refresh(); });
@@ -337,6 +355,7 @@ public sealed class BackupsViewModel : PageViewModel
     protected override Task OnFirstShowAsync() { Load(); return Task.CompletedTask; }
 
     public ObservableCollection<BackupSessionVm> Sessions { get; } = [];
+    public ListSort Sort { get; }
 
     private BackupSessionVm? _selectedSession;
     public BackupSessionVm? SelectedSession

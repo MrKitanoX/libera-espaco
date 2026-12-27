@@ -1,0 +1,13 @@
+<UserControl x:Class="LiberaEspaco.Views.Controls.SortBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
+             Focusable="False">
+    <!-- DataContext: ListSort -->
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <ComboBox Width="150" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Text"
+                  ToolTip="{l:T 'Ordenar por'}" AutomationProperties.Name="{l:T 'Ordenar por'}"/>
+        <Button Style="{StaticResource IconButton}" Content="{Binding DirectionGlyph}" Command="{Binding ToggleCommand}" Margin="2,0,0,0"
+                ToolTip="{Binding DirectionText}" AutomationProperties.Name="{Binding DirectionText}"/>
+    </StackPanel>
+</UserControl>

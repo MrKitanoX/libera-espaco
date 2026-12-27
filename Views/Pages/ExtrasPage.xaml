@@ -54,7 +54,10 @@
             <!-- ============================================================ Menu de contexto -->
             <Border Grid.Row="2" Style="{StaticResource Card}" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="{Binding MenuSummary}" Style="{StaticResource Dim}" Margin="21,12,21,2" FontSize="12"/>
+                    <DockPanel DockPanel.Dock="Top" Margin="21,8,12,2">
+                        <c:SortBox DockPanel.Dock="Right" DataContext="{Binding MenuSort}"/>
+                        <TextBlock Text="{Binding MenuSummary}" Style="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12"/>
+                    </DockPanel>
                     <Border DockPanel.Dock="Bottom" Padding="20,8,12,8" CornerRadius="0,0,13,13" Background="{StaticResource AccentSoftBrush}" Visibility="{Binding ExplorerRestartSuggested, Converter={StaticResource BoolToVis}}">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="{l:T 'Reiniciar o Explorer'}" Command="{Binding RestartExplorerCommand}"/>
@@ -117,7 +120,10 @@
             <!-- ============================================================ Extensões -->
             <Border Grid.Row="2" Style="{StaticResource Card}" Visibility="{Binding ShowExtensions, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="{Binding ExtSummary}" Style="{StaticResource Dim}" Margin="21,12,21,0" FontSize="12"/>
+                    <DockPanel DockPanel.Dock="Top" Margin="21,8,12,2">
+                        <c:SortBox DockPanel.Dock="Right" DataContext="{Binding ExtensionsSort}"/>
+                        <TextBlock Text="{Binding ExtSummary}" Style="{StaticResource Dim}" VerticalAlignment="Center" FontSize="12"/>
+                    </DockPanel>
                     <Grid>
                         <ListBox ItemsSource="{Binding ExtensionsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,0,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">

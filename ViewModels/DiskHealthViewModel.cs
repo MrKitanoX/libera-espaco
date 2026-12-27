@@ -1,50 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Services;
 
 namespace LiberaEspaco.ViewModels;
-
-/// <summary>Cartão de um disco na página.</summary>
-public sealed class DiskCard(DiskHealth disk) : ObservableObject
-{
-    public string Model => disk.Model;
-    public string Glyph => disk.Kind == DiskKind.Usb ? "\uE88E" : "\uEDA2";
-    public string Subtitle => string.Join("  •  ", new[]
-    {
-        DiskHealthService.KindText(disk.Kind), DiskHealthService.SizeText(disk.Size), DiskHealthService.LettersText(disk)
-    }.Where(s => s.Length > 0));
-
-    public DiskState State => disk.State;
-    public string StateText => DiskHealthService.StateText(disk.State);
-    public string Reason => string.Join(" ", disk.Reasons);
-    public bool NeedsBackup => disk.State is DiskState.Attention or DiskState.Critical;
-    public string Advice => disk.State == DiskState.Critical
-        ? L.T("Faça backup agora e planeje trocar o disco.")
-        : L.T("Mantenha um backup em dia e acompanhe.");
-
-    /// <summary>Sem nenhum número para mostrar, o cartão traz só o motivo.</summary>
-    public bool HasNumbers => disk.LifeLeft is not null || disk.Temperature is not null || disk.PowerOnHours is not null || disk.BytesWritten is not null;
-    public bool ShowPlainReason => !HasNumbers && !NeedsBackup;
-    public bool HasLife => disk.LifeLeft is not null;
-    // sem dado, o anel fica vazio com um traço no meio
-    public double LifeValue => disk.LifeLeft ?? double.NaN;
-    public string LifeText => disk.LifeLeft is { } l ? l + "%" : "–";
-    public string? LifeTip => HasLife ? null : DiskHealthService.NotReported;
-    public double TemperatureValue => disk.Temperature ?? double.NaN;
-    public double TemperatureLimit => DiskHealthRules.TemperatureLimit(disk);
-    public string TemperatureText => disk.Temperature is { } t ? t + "°" : "–";
-    public string TemperatureTip => disk.Temperature is { } t ? L.F("{0} °C. O arco completo é {1} °C, quando o disco já está quente demais.", t, TemperatureLimit) : DiskHealthService.NotReported;
-    public bool IsHot => disk.Temperature >= TemperatureLimit;
-    /// <summary>Tempo ligado e total gravado (vida útil e temperatura têm medidor próprio).</summary>
-    public IReadOnlyList<KeyValuePair<string, string>> Main { get; } = DiskHealthService.MainRows(disk).Skip(2).ToList();
-    public IReadOnlyList<KeyValuePair<string, string>> Details { get; } = DiskHealthService.DetailRows(disk);
-    public IReadOnlyList<SmartAttribute> Attributes => disk.Smart;
-    public bool HasAttributes => disk.Smart.Count > 0;
-
-    private bool _isExpanded;
-    public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value); }
-}
 
 public sealed class DiskHealthViewModel : PageViewModel
 {
@@ -52,11 +12,20 @@ public sealed class DiskHealthViewModel : PageViewModel
 
     public DiskHealthViewModel()
     {
+        Sort = new ListSort(CollectionViewSource.GetDefaultView(Disks), null, d => ((DiskCard)d).Model,
+            SortOption.Original(L.T("Ordem padrão")),
+            SortOption.By<DiskCard>(L.T("Nome"), d => d.Model),
+            SortOption.By<DiskCard>(L.T("Vida útil"), d => d.LifeLeft),
+            SortOption.By<DiskCard>(L.T("Temperatura"), d => d.Temperature, descending: true),
+            SortOption.By<DiskCard>(L.T("Tempo ligado"), d => d.PowerOnHours, descending: true),
+            SortOption.By<DiskCard>(L.T("Capacidade"), d => d.Size, descending: true));
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy);
         CopyCommand = new RelayCommand(Copy, () => !IsBusy && _disks.Count > 0);
     }
 
     public ObservableCollection<DiskCard> Disks { get; } = [];
+    public ListSort Sort { get; }
+    public bool CanSort => Disks.Count > 1;
     public RelayCommand RefreshCommand { get; }
     public RelayCommand CopyCommand { get; }
 
@@ -72,8 +41,10 @@ public sealed class DiskHealthViewModel : PageViewModel
     {
         var open = Disks.Where(d => d.IsExpanded).Select(d => d.Model).ToHashSet();
         _disks = await DiskHealthService.ReadAsync(ct);
+        var spaces = await Task.Run(() => _disks.Select(DiskCard.ReadSpace).ToList(), ct);
         Disks.Clear();
-        foreach (var d in _disks) Disks.Add(new DiskCard(d) { IsExpanded = open.Contains(d.Model) });
+        foreach (var (d, space) in _disks.Zip(spaces)) Disks.Add(new DiskCard(d, space) { IsExpanded = open.Contains(d.Model) });
+        OnPropertyChanged(nameof(CanSort));
         IsEmpty = Disks.Count == 0;
         Notice = DiskHealthService.IsElevated || IsEmpty ? "" : L.T("Abra o LiberaEspaço como administrador para ler todos os dados.");
         var alerts = _disks.Count(d => d.State is DiskState.Attention or DiskState.Critical);

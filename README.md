@@ -25,8 +25,8 @@ Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
 | **Menu e extensões** | Oculta itens do menu do botão direito (verbos e extensões do shell) de forma reversível. Lista as extensões de Chrome, Edge, Brave, Opera, Vivaldi e Firefox com a loja de origem, permissões amplas e instalações repetidas, e abre a página de extensões do navegador no perfil certo. |
 | **Drivers antigos** | Encontra versões substituídas de drivers que nenhum dispositivo usa, nem os desconectados. Cada driver é exportado e conferido antes de sair, e a remoção nunca é forçada. |
 | **Meu computador** | Processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. A ficha pode ser copiada para pedir suporte. |
-| **Saúde dos discos** | Estado, vida útil restante, temperatura, tempo ligado e total gravado de cada NVMe, SSD e HD, quando o disco informa, e teste de velocidade de leitura e gravação. |
-| **Internet** | Testa download, upload, ping e oscilação, diz para que a conexão serve e guarda os últimos 50 testes no PC. |
+| **Saúde dos discos** | Estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e erros de cada NVMe, SSD e HD, quando o disco informa, e teste de velocidade de leitura e gravação. |
+| **Internet** | Testa download, upload, ping e oscilação, diz para que a conexão serve e guarda os últimos 50 testes no PC. Também compara e troca o servidor DNS. |
 | **Reparo do Windows** | Ferramentas oficiais com um clique: DISM e SFC, chkdsk, otimização de unidades, cache DNS, redefinição da rede, ícones e miniaturas, Explorador, fila de impressão e cache da Microsoft Store. |
 | **Backups** | Todas as sessões de remoção com o que foi salvo: chaves e serviços em `.reg`, tarefas em `.xml`, arquivos na Lixeira. Restaura item por item, avisando quando a pasta do programa já não existe. |
 
@@ -139,7 +139,7 @@ LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnósti
 - O Windows só cria um ponto de restauração por 24 horas, por padrão.
 - O app só se conecta sozinho para consultar a última release no GitHub ao abrir. Desligue em Configurações >
   Atualizações e notificações. As outras conexões só acontecem quando você pede: baixar o instalador novo, procurar
-  atualizações pelo winget e testar a internet, que usa servidores da Cloudflare e pode gastar centenas de MB.
+  atualizações pelo winget, comparar servidores DNS e testar a internet, que usa servidores da Cloudflare e pode gastar centenas de MB.
 - A Cloudflare limita testes seguidos da mesma rede. Se isso acontecer, o app mostra quando tentar de novo.
 - O teste de velocidade do disco grava um arquivo temporário de até 1 GB e o apaga no fim.
 

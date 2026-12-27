@@ -16,23 +16,26 @@ public static class ConnectionInfoService
     {
         try
         {
-            var local = LocalAddress(AddressFamily.InterNetwork, "1.1.1.1") ?? LocalAddress(AddressFamily.InterNetworkV6, "2606:4700:4700::1111");
-            if (local is null) return null;
-            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-            {
-                if (nic.OperationalStatus != OperationalStatus.Up) continue;
-                var props = nic.GetIPProperties();
-                if (!props.UnicastAddresses.Any(a => a.Address.Equals(local))) continue;
-                var row = ReadRow(nic, props);
-                var mbps = row?.ReceiveBps is > 0 and var bps ? bps / 1e6 : nic.Speed > 0 ? nic.Speed / 1e6 : (double?)null;
-                var kind = Classify(nic.NetworkInterfaceType, row?.Hardware ?? true);
-                // a velocidade de um adaptador virtual (VPN) é inventada pelo driver
-                return new ConnectionInfo(kind, nic.Name, nic.Description, kind == ConnectionKind.Virtual ? null : mbps);
-            }
+            if (ActiveInterface() is not { } nic) return null;
+            var row = ReadRow(nic, nic.GetIPProperties());
+            var mbps = row?.ReceiveBps is > 0 and var bps ? bps / 1e6 : nic.Speed > 0 ? nic.Speed / 1e6 : (double?)null;
+            var kind = Classify(nic.NetworkInterfaceType, row?.Hardware ?? true);
+            // a velocidade de um adaptador virtual (VPN) é inventada pelo driver
+            return new ConnectionInfo(kind, nic.Name, nic.Description, kind == ConnectionKind.Virtual ? null : mbps);
         }
         catch (Exception ex) { Log.Error("Falha ao ler o adaptador de rede", ex); }
         return null;
     }
+
+    /// <summary>Adaptador por onde passa a rota para a internet.</summary>
+    internal static NetworkInterface? ActiveInterface()
+    {
+        var local = LocalAddress(AddressFamily.InterNetwork, "1.1.1.1") ?? LocalAddress(AddressFamily.InterNetworkV6, "2606:4700:4700::1111");
+        return local is null ? null : NetworkInterface.GetAllNetworkInterfaces()
+            .FirstOrDefault(n => n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().UnicastAddresses.Any(a => a.Address.Equals(local)));
+    }
+
+    internal static bool HasIPv6Route() => LocalAddress(AddressFamily.InterNetworkV6, "2606:4700:4700::1111") is not null;
 
     public static ConnectionKind Classify(NetworkInterfaceType type, bool hardware)
     {

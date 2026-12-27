@@ -167,8 +167,7 @@
                         <RadioButton Style="{StaticResource ChipToggle}" Content="{l:T 'Com problemas'}" IsChecked="{Binding FilterBroken}" ToolTip="{l:T 'Entradas cujo desinstalador ou pasta de instalação não existe mais'}"/>
                     </StackPanel>
                 </Border>
-                <ComboBox Grid.Column="2" Width="166" Margin="12,0,0,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}" DisplayMemberPath="Value" ToolTip="{l:T 'Ordenar por'}"
-                          AutomationProperties.Name="{l:T 'Ordenar por'}"/>
+                <c:SortBox Grid.Column="2" Margin="12,0,0,0" DataContext="{Binding Sort}"/>
             </Grid>
 
             <Grid Grid.Row="2">

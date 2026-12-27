@@ -75,6 +75,7 @@
                             </Style.Triggers>
                         </Style>
                     </DockPanel.Style>
+                    <c:SortBox DataContext="{Binding Sort}" DockPanel.Dock="Right"/>
                     <ComboBox Width="235" ItemsSource="{Binding Rules}" SelectedItem="{Binding Rule}" DisplayMemberPath="Value" Margin="2,0,4,0" ToolTip="{l:T 'Qual cópia fica em cada grupo'}"/>
                     <Button Style="{StaticResource LinkButton}" Content="{l:T 'Marcar as outras cópias'}" Command="{Binding ApplyRuleCommand}" ToolTip="{l:T 'Marca todas as cópias, menos a que a regra mantém'}" VerticalAlignment="Center"/>
                     <Button Style="{StaticResource LinkButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}" VerticalAlignment="Center"/>

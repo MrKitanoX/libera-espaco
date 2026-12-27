@@ -24,7 +24,7 @@
                         ToolTip="{l:T 'Recarregar a lista'}" AutomationProperties.Name="Atualizar"/>
             </Grid>
 
-            <DockPanel Grid.Row="1" Margin="0,14,0,12">
+            <DockPanel Grid.Row="1" Margin="0,14,0,12" LastChildFill="False">
                 <Grid Width="280">
                     <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,6,30,6" AutomationProperties.Name="{l:T 'Pesquisar'}"/>
                     <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
@@ -40,12 +40,15 @@
                         <RadioButton Style="{StaticResource ChipToggle}" Content="{l:T 'Desativados'}" IsChecked="{Binding Filter, Converter={StaticResource EqualsToBool}, ConverterParameter=Disabled}"/>
                     </StackPanel>
                 </Border>
-                <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="12.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0"/>
             </DockPanel>
 
             <Border Grid.Row="2" Style="{StaticResource Card}">
                 <Grid>
-                    <ListBox ItemsSource="{Binding ItemsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,2,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    <DockPanel VerticalAlignment="Top" Margin="21,8,12,0">
+                        <c:SortBox DockPanel.Dock="Right" DataContext="{Binding Sort}"/>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="12.5" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox ItemsSource="{Binding ItemsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,42,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
                         <ListBox.GroupStyle>
                             <GroupStyle HeaderTemplate="{StaticResource GroupHeaderTemplate}" ContainerStyle="{StaticResource PlainGroupItem}"/>

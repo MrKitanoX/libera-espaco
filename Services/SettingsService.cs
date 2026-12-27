@@ -67,6 +67,7 @@ public sealed class AppSettings
     /// <summary>Menu lateral só com ícones.</summary>
     public bool NavCollapsed { get; set; }
     public SavedWindow? Window { get; set; }
+    public DnsBackup? DnsBackup { get; set; }
 }
 
 /// <summary>Configurações em settings.json (em %LOCALAPPDATA%\LiberaEspaco ou em .\data no modo portable).</summary>

@@ -16,6 +16,10 @@ public sealed class CleanupViewModel : PageViewModel
     {
         CategoriesView = CollectionViewSource.GetDefaultView(Categories);
         CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CleanupCategory.Group)));
+        Sort = new ListSort(CategoriesView, o => ((CleanupCategory)o).Group, o => ((CleanupCategory)o).Name,
+            SortOption.Original(L.T("Ordem padrão")),
+            SortOption.By<CleanupCategory>(L.T("Tamanho"), c => c.SizeBytes > 0 ? c.SizeBytes : null, descending: true),
+            SortOption.By<CleanupCategory>(L.T("Nome"), c => c.Name));
 
         RefreshCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
         StopScanCommand = new RelayCommand(() => _analyzeCts?.Cancel(), () => IsScanning);
@@ -53,6 +57,7 @@ public sealed class CleanupViewModel : PageViewModel
 
     public ObservableCollection<CleanupCategory> Categories { get; } = [];
     public ICollectionView CategoriesView { get; }
+    public ListSort Sort { get; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand StopScanCommand { get; }
@@ -106,6 +111,7 @@ public sealed class CleanupViewModel : PageViewModel
         try
         {
             await CleanupService.AnalyzeAsync(Categories, ct);
+            Sort.Apply(); // os tamanhos mudaram
             var total = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
             Subtitle = total > 0 ? L.F("Até {0} podem ser liberados. Arquivos em uso são pulados.", Format.Bytes(total)) : L.T("Nada para limpar agora.");
         }

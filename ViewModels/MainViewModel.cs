@@ -10,7 +10,6 @@ using LiberaEspaco.Views;
 namespace LiberaEspaco.ViewModels;
 
 public enum FilterMode { All, Programs, Store, Broken }
-public enum SortMode { Name, Publisher, Size, Date }
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -31,7 +30,11 @@ public sealed class MainViewModel : ObservableObject
     {
         AppsView = CollectionViewSource.GetDefaultView(Apps);
         AppsView.Filter = FilterApp;
-        ApplySort();
+        Sort = new ListSort(AppsView, null, o => ((InstalledApp)o).Name,
+            SortOption.By<InstalledApp>(L.T("Nome"), a => a.Name),
+            SortOption.By<InstalledApp>(L.T("Fabricante"), a => a.Publisher.Length > 0 ? a.Publisher : null),
+            SortOption.By<InstalledApp>(L.T("Tamanho"), a => a.EstimatedSizeBytes > 0 ? a.EstimatedSizeBytes : null, descending: true),
+            SortOption.By<InstalledApp>(L.T("Data de instalação"), a => a.InstallDate, descending: true));
 
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy && !IsLoading);
         BatchUninstallCommand = new RelayCommand(() => _ = BatchUninstallAsync(), () => CheckedCount > 0 && !IsBusy);
@@ -146,46 +149,7 @@ public sealed class MainViewModel : ObservableObject
     public bool FilterStore { get => Filter == FilterMode.Store; set { if (value) Filter = FilterMode.Store; } }
     public bool FilterBroken { get => Filter == FilterMode.Broken; set { if (value) Filter = FilterMode.Broken; } }
 
-    public IReadOnlyList<KeyValuePair<SortMode, string>> SortOptions { get; } =
-    [
-        new(SortMode.Name, L.T("Nome")),
-        new(SortMode.Publisher, L.T("Fabricante")),
-        new(SortMode.Size, L.T("Tamanho")),
-        new(SortMode.Date, L.T("Data de instalação")),
-    ];
-
-    private KeyValuePair<SortMode, string> _selectedSort = new(SortMode.Name, L.T("Nome"));
-    public KeyValuePair<SortMode, string> SelectedSort
-    {
-        get => _selectedSort;
-        set { if (Set(ref _selectedSort, value)) ApplySort(); }
-    }
-
-    private void ApplySort()
-    {
-        using (AppsView.DeferRefresh())
-        {
-            AppsView.SortDescriptions.Clear();
-            switch (SelectedSort.Key)
-            {
-                case SortMode.Publisher:
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.PublisherText), ListSortDirection.Ascending));
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.Name), ListSortDirection.Ascending));
-                    break;
-                case SortMode.Size:
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.EstimatedSizeBytes), ListSortDirection.Descending));
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.Name), ListSortDirection.Ascending));
-                    break;
-                case SortMode.Date:
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.InstallDate), ListSortDirection.Descending));
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.Name), ListSortDirection.Ascending));
-                    break;
-                default:
-                    AppsView.SortDescriptions.Add(new SortDescription(nameof(InstalledApp.Name), ListSortDirection.Ascending));
-                    break;
-            }
-        }
-    }
+    public ListSort Sort { get; }
 
     private bool FilterApp(object o)
     {

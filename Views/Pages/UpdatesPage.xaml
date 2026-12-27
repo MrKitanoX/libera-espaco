@@ -36,8 +36,11 @@
                             <CheckBox IsChecked="{Binding AllSelected}" VerticalAlignment="Center" ToolTip="{l:T 'Marcar ou desmarcar todos'}" AutomationProperties.Name="{l:T 'Marcar todos'}"/>
                             <TextBlock Text="{Binding Summary}" Style="{StaticResource Dim}" FontSize="12" Margin="14,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Incluir versão desconhecida'}" IsChecked="{Binding IncludeUnknown}" HorizontalAlignment="Right"
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Incluir versão desconhecida'}" IsChecked="{Binding IncludeUnknown}" VerticalAlignment="Center"
                                       ToolTip="{l:T 'Alguns programas não informam a versão instalada; o winget pode reinstalá-los na versão mais nova'}"/>
+                            <c:SortBox DataContext="{Binding Sort}" Margin="16,0,0,0"/>
+                        </StackPanel>
                     </Grid>
 
                     <ListBox Grid.Row="1" ItemsSource="{Binding Items}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,0,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"

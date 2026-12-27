@@ -24,5 +24,17 @@
  "gerencia downloads": "manages downloads",
  "Loja do Edge": "Edge Add-ons",
  "Restaurado": "Restored",
- "Restaurada": "Restored"
+ "Restaurada": "Restored",
+ "Ordem decrescente. Clique para inverter.": "Descending order. Click to reverse.",
+ "Ordem crescente. Clique para inverter.": "Ascending order. Click to reverse.",
+ "Ordem padrão": "Default order",
+ "Tempo sem uso": "Time unused",
+ "Confiança": "Confidence",
+ "Ativados primeiro": "Enabled first",
+ "Ativos primeiro": "Active first",
+ "Pendentes primeiro": "Pending first",
+ "Mais permissões": "Most permissions",
+ "Quantidade": "Items",
+ "Espaço a liberar": "Space to free",
+ "Cópias": "Copies"
 }

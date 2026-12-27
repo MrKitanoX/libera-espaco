@@ -88,6 +88,12 @@ public sealed class DiskViewModel : PageViewModel
 {
     public DiskViewModel()
     {
+        // só a lista usa esta ordem; o mapa continua do maior para o menor
+        Sort = new ListSort(CollectionViewSource.GetDefaultView(Children), null, o => ((DiskNode)o).Name,
+            SortOption.By<DiskNode>(L.T("Tamanho"), n => n.Size, descending: true),
+            SortOption.By<DiskNode>(L.T("Nome"), n => n.Name),
+            SortOption.By<DiskNode>(L.T("Arquivos"), n => n.IsDirectory || n.IsAggregate ? n.FileCount : null, descending: true),
+            SortOption.By<DiskNode>(L.T("Data"), n => n.Modified.Year > 1980 ? n.Modified : null, descending: true));
         ScanCommand = new RelayCommand(() => _ = ScanAsync(SelectedDrive?.Root ?? @"C:\"), () => !IsBusy && SelectedDrive is not null);
         RefreshCommand = new RelayCommand(() => _ = ScanAsync(Root!.FullPath), () => !IsBusy && HasData);
         ChooseFolderCommand = new RelayCommand(ChooseFolder, () => !IsBusy);
@@ -134,6 +140,7 @@ public sealed class DiskViewModel : PageViewModel
     }
 
     public ObservableCollection<DiskNode> Children { get; } = [];
+    public ListSort Sort { get; }
     public ObservableCollection<DiskNode> Breadcrumb { get; } = [];
     public string CurrentTitle => Current?.FullPath ?? "";
     public string CurrentDetail => Current is null ? "" : Current.SizeText + " • " + Current.FileCount.ToString("N0") + L.T(" arquivos • ") + Current.FolderCount.ToString("N0") + L.T(" pastas");
@@ -247,6 +254,12 @@ public sealed class LargeFilesViewModel : PageViewModel
         _kind = KindOptions[0];
 
         ResultsView = CollectionViewSource.GetDefaultView(Results);
+        Sort = new ListSort(ResultsView, null, o => ((FileHit)o).Name,
+            SortOption.By<FileHit>(L.T("Tamanho"), h => h.Size, descending: true),
+            SortOption.By<FileHit>(L.T("Nome"), h => h.Name),
+            SortOption.By<FileHit>(L.T("Data"), h => h.Modified, descending: true),
+            SortOption.By<FileHit>(L.T("Tipo"), h => h.KindText),
+            SortOption.By<FileHit>(L.T("Pasta"), h => h.Folder));
         ScanCommand = new RelayCommand(() => _ = ScanAsync(), () => !IsBusy);
         ChooseFolderCommand = new RelayCommand(() =>
         {
@@ -296,6 +309,7 @@ public sealed class LargeFilesViewModel : PageViewModel
 
     public ObservableCollection<FileHit> Results { get; } = [];
     public ICollectionView ResultsView { get; }
+    public ListSort Sort { get; }
 
     public RelayCommand ScanCommand { get; }
     public RelayCommand RefreshCommand => ScanCommand;
@@ -385,6 +399,11 @@ public sealed class DuplicatesViewModel : PageViewModel
 
         FilesView = CollectionViewSource.GetDefaultView(Files);
         FilesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DuplicateFile.Group)));
+        Sort = new ListSort(FilesView, o => ((DuplicateFile)o).Group, o => ((DuplicateFile)o).Path,
+            SortOption.By<DuplicateFile>(L.T("Espaço a liberar"), f => f.Group.Recoverable, descending: true, groups: true),
+            SortOption.By<DuplicateFile>(L.T("Tamanho"), f => f.Group.Size, descending: true, groups: true),
+            SortOption.By<DuplicateFile>(L.T("Cópias"), f => f.Group.Files.Count, descending: true, groups: true),
+            SortOption.By<DuplicateFile>(L.T("Nome"), f => f.Group.Title, groups: true));
 
         AddFolderCommand = new RelayCommand(() =>
         {
@@ -418,6 +437,7 @@ public sealed class DuplicatesViewModel : PageViewModel
             foreach (var other in g.Files) Files.Remove(other);
             _groups.Remove(g);
         }
+        Sort.Apply();
         UpdateSummary();
         UpdateSelection();
     }
@@ -431,6 +451,7 @@ public sealed class DuplicatesViewModel : PageViewModel
     public ObservableCollection<string> Folders { get; } = [];
     public ObservableCollection<DuplicateFile> Files { get; } = [];
     public ICollectionView FilesView { get; }
+    public ListSort Sort { get; }
 
     public IReadOnlyList<KeyValuePair<long, string>> SizeOptions { get; } =
     [
@@ -500,6 +521,7 @@ public sealed class DuplicatesViewModel : PageViewModel
             }
             DuplicateService.AutoSelect(groups, Rule.Key);
             Scanned = true;
+            Sort.Apply();
             UpdateSummary();
             UpdateSelection();
             Status(L.T("Duplicados: ") + Summary);

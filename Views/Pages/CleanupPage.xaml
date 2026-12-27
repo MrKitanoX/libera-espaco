@@ -41,6 +41,7 @@
                         <Button Style="{StaticResource LinkButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <c:SortBox DataContext="{Binding Sort}" Margin="0,0,8,0"/>
                         <Ellipse Style="{StaticResource Spinner}" Width="14" Height="14" StrokeThickness="2.5" Margin="0,0,4,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource LinkButton}" Content="{l:T 'Parar'}" Command="{Binding StopScanCommand}" ToolTip="{l:T 'Para a análise. O que já foi medido continua na lista'}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource LinkButton}" Content="{l:T 'Analisar de novo'}" Command="{Binding RefreshCommand}" ToolTip="{l:T 'Atalho: F5'}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>

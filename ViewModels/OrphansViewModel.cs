@@ -14,6 +14,12 @@ public sealed class OrphansViewModel : PageViewModel
         _minAge = AgeOptions[1];
         ItemsView = CollectionViewSource.GetDefaultView(Items);
         ItemsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(OrphanItem.Area)));
+        Sort = new ListSort(ItemsView, o => ((OrphanItem)o).Area, o => ((OrphanItem)o).Name,
+            SortOption.Original(L.T("Ordem padrão")),
+            SortOption.By<OrphanItem>(L.T("Tamanho"), i => i.Size > 0 ? i.Size : null, descending: true),
+            SortOption.By<OrphanItem>(L.T("Nome"), i => i.Name),
+            SortOption.By<OrphanItem>(L.T("Tempo sem uso"), i => i.LastActivity == DateTime.MinValue ? null : -i.LastActivity.Ticks, descending: true),
+            SortOption.By<OrphanItem>(L.T("Confiança"), i => -(int)i.Confidence, descending: true));
 
         ScanCommand = new RelayCommand(() => _ = ScanAsync(), () => !IsBusy && (AppData || ProgramData || ProgramFiles || Shortcuts));
         SelectRecommendedCommand = new RelayCommand(() => { foreach (var i in Pending) i.IsSelected = i.Confidence != Confidence.Low; });
@@ -39,6 +45,7 @@ public sealed class OrphansViewModel : PageViewModel
 
     public ObservableCollection<OrphanItem> Items { get; } = [];
     public ICollectionView ItemsView { get; }
+    public ListSort Sort { get; }
     private IEnumerable<OrphanItem> Pending => Items.Where(i => i.Status.Length == 0);
 
     public IReadOnlyList<KeyValuePair<int, string>> AgeOptions { get; } =

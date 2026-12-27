@@ -25,6 +25,7 @@ public static partial class DiagnosticsExtra
             case "restore": task = Restore(Diagnostics.Arg(args, 0), sb); break;
             case "speedtest": task = InternetDiagnostics.RunAsync(args, sb); break;
             case "diskhealth": task = DiskHealthDiagnostics.RunAsync(args, sb); break;
+            case "dns": task = DnsDiagnostics.RunAsync(sb); break;
             case "system": task = SystemInfoDiagnostics.RunAsync(args, sb); break;
             case "repair": task = RepairDiagnostics.RunAsync(args, sb); break;
             case "drivers": task = DriversDiagnostics.RunAsync(args, sb); break;

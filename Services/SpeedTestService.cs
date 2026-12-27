@@ -26,8 +26,8 @@ public sealed record SpeedTestOptions
     public int PingSamples { get; init; } = 20;
     public double PingSeconds { get; init; } = 4;
     public double PhaseSeconds { get; init; } = 8;
-    public double WarmupSeconds { get; init; } = 1.5;
-    public double MinWindowSeconds { get; init; } = 2;
+    public double WarmupSeconds { get; init; } = 1.2;
+    public double MinWindowSeconds { get; init; } = 1.3;
     public double StallSeconds { get; init; } = 5;
     public int DownloadConnections { get; init; } = 6;
     public int UploadConnections { get; init; } = 6;
@@ -37,7 +37,7 @@ public sealed record SpeedTestOptions
     /// Acima disto a fase termina assim que a janela mínima foi medida. Poupa dados em links rápidos e a cota da Cloudflare,
     /// que recusa testes por cerca de uma hora depois de muitos pedidos grandes da mesma rede.
     /// </summary>
-    public long MaxPhaseBytes { get; init; } = 300_000_000;
+    public long MaxPhaseBytes { get; init; } = 150_000_000;
 }
 
 /// <summary>

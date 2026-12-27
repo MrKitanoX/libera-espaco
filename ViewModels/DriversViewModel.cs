@@ -97,6 +97,11 @@ public sealed class DriversViewModel : PageViewModel
     {
         ItemsView = CollectionViewSource.GetDefaultView(Items);
         ItemsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DriverItem.Group)));
+        Sort = new ListSort(ItemsView, o => ((DriverItem)o).Group, o => ((DriverItem)o).Name,
+            SortOption.By<DriverItem>(L.T("Tamanho"), i => i.Decision.Package.SizeBytes, descending: true),
+            SortOption.By<DriverItem>(L.T("Nome"), i => i.Name),
+            SortOption.By<DriverItem>(L.T("Fabricante"), i => i.Decision.Package.Provider.Length > 0 ? i.Decision.Package.Provider : null),
+            SortOption.By<DriverItem>(L.T("Data"), i => i.Decision.Package.Date, descending: true));
         ItemsView.Filter = o => o is DriverItem i && (ShowAll || i.Decision.IsOffered);
 
         RefreshCommand = new RelayCommand(() => _ = LoadAsync(), () => !IsBusy);
@@ -113,6 +118,7 @@ public sealed class DriversViewModel : PageViewModel
 
     public ObservableCollection<DriverItem> Items { get; } = [];
     public ICollectionView ItemsView { get; }
+    public ListSort Sort { get; }
     public RelayCommand RefreshCommand { get; }
     public RelayCommand RemoveCommand { get; }
     public RelayCommand OpenBackupCommand { get; }

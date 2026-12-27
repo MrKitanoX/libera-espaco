@@ -13,8 +13,6 @@
 
             <DockPanel Margin="0,0,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding ShowAll}" Content="{l:T 'Mostrar os que ficam'}" Margin="0,0,8,0"
-                                  ToolTip="{l:T 'Lista todos os drivers de terceiros e por que cada um fica'}"/>
                     <Button Style="{StaticResource GhostButton}" Content="{l:T 'Abrir backup'}" Command="{Binding OpenBackupCommand}" Margin="0,0,8,0"
                             ToolTip="{l:T 'Para reinstalar um driver: botão direito no arquivo .inf dele e Instalar'}"/>
                     <Button Command="{Binding RefreshCommand}">
@@ -32,7 +30,12 @@
 
             <Border Grid.Row="1" Style="{StaticResource Card}">
                 <Grid>
-                    <ListBox ItemsSource="{Binding ItemsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                    <DockPanel VerticalAlignment="Top" Margin="9,8,12,0" LastChildFill="False">
+                        <c:SortBox DockPanel.Dock="Right" DataContext="{Binding Sort}"/>
+                        <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding ShowAll}" Content="{l:T 'Mostrar os que ficam'}" VerticalAlignment="Center"
+                                      ToolTip="{l:T 'Lista todos os drivers de terceiros e por que cada um fica'}"/>
+                    </DockPanel>
+                    <ListBox ItemsSource="{Binding ItemsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,42,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
                              VirtualizingPanel.IsVirtualizingWhenGrouping="True" AutomationProperties.Name="{l:T 'Drivers antigos'}">
                         <ListBox.GroupStyle>
                             <GroupStyle HeaderTemplate="{StaticResource GroupHeaderTemplate}" ContainerStyle="{StaticResource PlainGroupItem}"/>

@@ -7,7 +7,7 @@ using LiberaEspaco.Views;
 namespace LiberaEspaco.Services;
 
 /// <summary>
-/// --diag render &lt;página&gt; &lt;arquivo.png&gt; [segundos] [largura] [altura] [busca|recolhido]: desenha a janela numa página e salva em PNG,
+/// --diag render &lt;página&gt; &lt;arquivo.png&gt; [segundos] [largura] [altura] [busca|recolhido|analisar:pasta|comparar]: desenha a janela numa página e salva em PNG,
 /// sem mostrar nada na tela (a janela fica fora da área visível e não recebe foco). Usado para conferir a interface.
 /// </summary>
 public static class RenderDiagnostics
@@ -31,6 +31,13 @@ public static class RenderDiagnostics
         {
             if (args[5].StartsWith("busca", StringComparison.Ordinal)) { shell.Search.Show(); shell.Search.Query = args[5][5..].TrimStart(':'); }
             if (args[5] == "recolhido") shell.IsNavCollapsed = true;
+            if (args[5] == "comparar" && shell.Pages[page] is ViewModels.InternetViewModel net) { await net.Dns.RefreshAsync(); net.Dns.CompareCommand.Execute(null); }
+            if (args[5].StartsWith("analisar:", StringComparison.Ordinal))
+            {
+                var folder = args[5]["analisar:".Length..];
+                if (shell.Pages[page] is ViewModels.DiskViewModel disk) _ = disk.ScanAsync(folder);
+                if (shell.Pages[page] is ViewModels.DuplicatesViewModel dupes) { dupes.Folders.Clear(); dupes.Folders.Add(folder); dupes.ScanCommand.Execute(null); }
+            }
         }
         await Task.Delay(TimeSpan.FromSeconds(seconds));
         window.UpdateLayout();

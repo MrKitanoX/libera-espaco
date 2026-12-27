@@ -56,6 +56,7 @@
                             </Style.Triggers>
                         </Style>
                     </DockPanel.Style>
+                    <c:SortBox DataContext="{Binding Sort}" DockPanel.Dock="Right"/>
                     <Button Style="{StaticResource LinkButton}" Content="{l:T 'Marcar tudo'}" Command="{Binding SelectAllCommand}"/>
                     <Button Style="{StaticResource LinkButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
                 </DockPanel>

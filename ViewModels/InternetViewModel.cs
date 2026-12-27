@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Models;
 using LiberaEspaco.Services;
@@ -28,6 +29,12 @@ public sealed class InternetViewModel : PageViewModel
 
     public InternetViewModel()
     {
+        Sort = new ListSort(CollectionViewSource.GetDefaultView(History), null, r => ((SpeedHistoryRow)r).WhenText,
+            SortOption.By<SpeedHistoryRow>(L.T("Data"), r => r.Result.When, descending: true),
+            SortOption.By<SpeedHistoryRow>(L.T("Download"), r => r.Result.DownloadMbps, descending: true),
+            SortOption.By<SpeedHistoryRow>(L.T("Upload"), r => r.Result.UploadMbps, descending: true),
+            SortOption.By<SpeedHistoryRow>(L.T("Ping"), r => r.Result.PingMs),
+            SortOption.By<SpeedHistoryRow>(L.T("Conexão"), r => r.ConnectionText));
         StartCommand = new RelayCommand(() => _ = StartAsync(), () => !IsBusy);
         ClearHistoryCommand = new RelayCommand(ClearHistory, () => History.Count > 0 && !IsBusy);
         ShowResult(null);
@@ -37,9 +44,13 @@ public sealed class InternetViewModel : PageViewModel
     public RelayCommand ClearHistoryCommand { get; }
 
     public ObservableCollection<SpeedHistoryRow> History { get; } = [];
+    public ListSort Sort { get; }
+    /// <summary>Troca do servidor DNS.</summary>
+    public DnsViewModel Dns { get; } = new();
 
     protected override async Task OnFirstShowAsync()
     {
+        Dns.EnsureLoaded();
         var (history, link) = await Task.Run(() => (SpeedHistoryService.Load(), ConnectionInfoService.GetCurrent()));
         SetHistory(history);
         if (IsBusy) return;
