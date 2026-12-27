@@ -140,7 +140,7 @@ public sealed class InternetViewModel : PageViewModel
         if (r?.Server is { } far) PingNote = L.F("até {0}", far);
         ServerNotice = r is null || r.Server is null && r.UploadServer is null ? ""
             : r.Server is null ? L.F("A Cloudflare recusou o upload, medido então em {0}.", r.UploadServer)
-            : L.F("A Cloudflare recusou o teste, feito então em {0}. Por ser mais longe, o ping sai mais alto e a velocidade pode sair menor.", r.Server);
+            : L.F("A Cloudflare recusou o teste, feito então em {0}. Por ser longe, o ping sai mais alto e a velocidade pode sair bem menor que a real.", r.Server);
         Usages = r is null ? [] :
         [
             Usage("\uE7F4", L.T("Vídeo em 4K"), SpeedTestMath.Video4K(r.DownloadMbps), L.T("Bom a partir de 25 Mbps de download; no limite a partir de 15.")),

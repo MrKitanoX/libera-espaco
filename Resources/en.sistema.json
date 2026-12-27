@@ -55,5 +55,13 @@
  "Só há um pente de memória, em canal único. Dois pentes iguais dobram a largura de banda.": "There is only one memory module, in single channel. Two matching modules double the bandwidth.",
  "{0} está a {1} Hz e aceita {2} Hz nesta resolução. Mude nas configurações de tela do Windows.": "{0} runs at {1} Hz and supports {2} Hz at this resolution. Change it in Windows display settings.",
  "O Windows não é reiniciado há {0} dias. Reiniciar pode resolver lentidão.": "Windows has not been restarted for {0} days. Restarting may fix slowdowns.",
- "em uso agora": "in use now"
+ "em uso agora": "in use now",
+ "Disco": "Disk",
+ "{0} de vídeo": "{0} of video memory",
+ "Memória de vídeo em uso": "Video memory in use",
+ "{0}/s": "{0}/s",
+ "Lendo {0}/s, gravando {1}/s": "Reading {0}/s, writing {1}/s",
+ "Disco mais ocupado: {0}": "Busiest disk: {0}",
+ "Sem conexão": "No connection",
+ "Download e upload agora. A porcentagem é da velocidade do cabo ou do Wi-Fi até o roteador, não do seu plano.": "Download and upload right now. The percentage is of the cable or Wi-Fi speed to the router, not of your plan."
 }

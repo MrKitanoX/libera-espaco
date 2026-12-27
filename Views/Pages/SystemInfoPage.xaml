@@ -28,6 +28,11 @@
                     <ColumnDefinition Width="12"/>
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="12"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Border Style="{StaticResource StatCard}">
                     <DockPanel>
                         <c:RingGauge Style="{StaticResource Ring}" Width="78" Height="78" Thickness="6" Margin="0,0,18,0" Value="{Binding CpuPercent, Mode=OneWay}" Text="{Binding CpuText, Mode=OneWay}"
@@ -38,7 +43,37 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <Border Grid.Column="2" Style="{StaticResource StatCard}">
+                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource StatCard}" ToolTip="{Binding Gpu.ToolTip}">
+                    <DockPanel>
+                        <c:RingGauge Style="{StaticResource Ring}" Width="78" Height="78" Thickness="6" Margin="0,0,18,0" Value="{Binding Gpu.Percent, Mode=OneWay}" Text="{Binding Gpu.Text, Mode=OneWay}"
+                                     AutomationProperties.Name="{l:T 'Placa de vídeo'}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{l:T 'Placa de vídeo'}" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock Text="{Binding Gpu.Detail}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource StatCard}" ToolTip="{Binding Disk.ToolTip}">
+                    <DockPanel>
+                        <c:RingGauge Style="{StaticResource Ring}" Width="78" Height="78" Thickness="6" Margin="0,0,18,0" Value="{Binding Disk.Percent, Mode=OneWay}" Text="{Binding Disk.Text, Mode=OneWay}"
+                                     AutomationProperties.Name="{l:T 'Disco'}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{l:T 'Disco'}" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock Text="{Binding Disk.Detail}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource StatCard}" ToolTip="{Binding Network.ToolTip}">
+                    <DockPanel>
+                        <c:RingGauge Style="{StaticResource Ring}" Width="78" Height="78" Thickness="6" Margin="0,0,18,0" Value="{Binding Network.Percent, Mode=OneWay}" Text="{Binding Network.Text, Mode=OneWay}"
+                                     AutomationProperties.Name="{l:T 'Rede'}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{l:T 'Rede'}" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock Text="{Binding Network.Detail}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="4" Style="{StaticResource StatCard}">
                     <DockPanel>
                         <c:RingGauge Style="{StaticResource Ring}" Width="78" Height="78" Thickness="6" Margin="0,0,18,0" Value="{Binding MemoryPercent, Mode=OneWay}" Text="{Binding MemoryText, Mode=OneWay}"
                                      AutomationProperties.Name="{l:T 'Memória'}"/>
@@ -48,7 +83,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <Border Grid.Column="4" Style="{StaticResource StatCard}">
+                <Border Grid.Row="2" Grid.Column="4" Style="{StaticResource StatCard}">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{l:T 'Tempo ligado'}" Style="{StaticResource StatCaption}"/>
                         <TextBlock Text="{Binding UptimeText}" Style="{StaticResource StatValue}"/>

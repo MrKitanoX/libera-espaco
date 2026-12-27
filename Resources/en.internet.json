@@ -124,7 +124,7 @@
  "Cloudflare e {0}": "Cloudflare and {0}",
  "O segundo servidor também não respondeu.": "The second server did not reply either.",
  "A Cloudflare recusou o upload, medido então em {0}.": "Cloudflare refused the upload, so it was measured at {0}.",
- "A Cloudflare recusou o teste, feito então em {0}. Por ser mais longe, o ping sai mais alto e a velocidade pode sair menor.": "Cloudflare refused the test, so it ran at {0}. Being farther away, it shows a higher ping and may show a lower speed.",
+ "A Cloudflare recusou o teste, feito então em {0}. Por ser longe, o ping sai mais alto e a velocidade pode sair bem menor que a real.": "Cloudflare refused the test, so it ran at {0}. Being far away, it shows a higher ping and may show a much lower speed than the real one.",
  "Nova York": "New York",
  "Londres": "London",
  "Atlanta": "Atlanta",

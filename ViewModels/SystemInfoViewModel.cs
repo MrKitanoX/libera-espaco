@@ -22,6 +22,25 @@ public sealed class ProgramUsageRow : ObservableObject
     public double Percent { get => _percent; set => Set(ref _percent, value); }
 }
 
+/// <summary>Um medidor circular de uso ao vivo.</summary>
+public sealed class UsageGauge : ObservableObject
+{
+    private double _percent;
+    private string _text = "…", _detail = "", _toolTip = "";
+    public double Percent { get => _percent; private set => Set(ref _percent, value); }
+    public string Text { get => _text; private set => Set(ref _text, value); }
+    public string Detail { get => _detail; private set => Set(ref _detail, value); }
+    public string ToolTip { get => _toolTip; private set => Set(ref _toolTip, value); }
+
+    public void Show(double? percent, string detail, string toolTip)
+    {
+        Percent = percent ?? 0;
+        Text = percent is { } p ? p.ToString("0") + "%" : "–";
+        Detail = percent is null && detail.Length == 0 ? L.T("não informado") : detail;
+        ToolTip = toolTip;
+    }
+}
+
 /// <summary>Página Meu computador: ficha das peças e uso ao vivo enquanto está à vista.</summary>
 public sealed class SystemInfoViewModel : PageViewModel
 {
@@ -56,6 +75,23 @@ public sealed class SystemInfoViewModel : PageViewModel
     public string MemoryDetail { get => _memoryDetail; private set => Set(ref _memoryDetail, value); }
     private double _memoryPercent;
     public double MemoryPercent { get => _memoryPercent; private set => Set(ref _memoryPercent, value); }
+
+    /// <summary>Medidores que dependem do Windows informar; sem leitura, o anel fica vazio com um traço.</summary>
+    public UsageGauge Gpu { get; } = new();
+    public UsageGauge Disk { get; } = new();
+    public UsageGauge Network { get; } = new();
+
+    private void ShowHardware(HardwareSample s)
+    {
+        var vram = _report?.Gpus.FirstOrDefault()?.VramBytes;
+        Gpu.Show(s.Gpu?.Percent, s.Gpu?.MemoryUsed is not { } used ? "" : vram >= used ? L.F("{0} de {1}", Format.Bytes(used), SystemReport.VramText(vram.Value)) : L.F("{0} de vídeo", Format.Bytes(used)),
+            L.T("Memória de vídeo em uso"));
+        Disk.Show(s.Disk?.Percent, s.Disk is null ? "" : L.F("{0}/s", Format.Bytes((long)(s.Disk.ReadBps + s.Disk.WriteBps))),
+            s.Disk is null ? "" : L.F("Lendo {0}/s, gravando {1}/s", Format.Bytes((long)s.Disk.ReadBps), Format.Bytes((long)s.Disk.WriteBps))
+                + (s.Disk.Busiest.Length > 0 ? "\n" + L.F("Disco mais ocupado: {0}", s.Disk.Busiest) : ""));
+        Network.Show(s.Network?.Percent, s.Network is null ? L.T("Sem conexão") : "↓ " + SpeedTestMath.FormatMbps(s.Network.DownMbps) + "  ↑ " + SpeedTestMath.FormatMbps(s.Network.UpMbps) + " Mbps",
+            L.T("Download e upload agora. A porcentagem é da velocidade do cabo ou do Wi-Fi até o roteador, não do seu plano."));
+    }
 
     private string _uptimeText = SystemReport.UptimeText(SystemInfoService.Uptime);
     public string UptimeText { get => _uptimeText; private set => Set(ref _uptimeText, value); }
@@ -96,11 +132,12 @@ public sealed class SystemInfoViewModel : PageViewModel
         {
             var usage = new SystemUsage();
             usage.ReadCpu();
+            using var hardware = await Task.Run(() => { var h = new HardwareUsage(); h.Read(); return h; }, CancellationToken.None);
             await Task.Delay(400, ct);
             while (true)
             {
-                var (cpu, memory, programs) = await Task.Run(() =>
-                    (usage.ReadCpu(), SystemUsage.ReadMemory(), SystemUsage.TopPrograms(TopCount).Select(p => (Usage: p, Details: SystemUsage.Describe(p))).ToList()), ct);
+                var (cpu, memory, sample, programs) = await Task.Run(() =>
+                    (usage.ReadCpu(), SystemUsage.ReadMemory(), hardware.Read(), SystemUsage.TopPrograms(TopCount).Select(p => (Usage: p, Details: SystemUsage.Describe(p))).ToList()), ct);
                 ct.ThrowIfCancellationRequested();
                 if (cpu is { } c) { CpuPercent = c; CpuText = c.ToString("0") + "%"; }
                 if (memory is not null)
@@ -109,6 +146,7 @@ public sealed class SystemInfoViewModel : PageViewModel
                     MemoryText = memory.Percent.ToString("0") + "%";
                     MemoryDetail = L.F("{0} de {1}", Format.Bytes(memory.Used), Format.Bytes(memory.Total));
                 }
+                ShowHardware(sample);
                 UptimeText = SystemReport.UptimeText(SystemInfoService.Uptime);
                 UpdatePrograms(programs, memory?.Total ?? 0);
                 await Task.Delay(1500, ct);

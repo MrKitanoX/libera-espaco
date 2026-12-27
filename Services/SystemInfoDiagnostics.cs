@@ -25,6 +25,18 @@ public static class SystemInfoDiagnostics
         await Task.Delay(1000);
         sb.AppendLine("CPU: " + (usage.ReadCpu()?.ToString("0") ?? "?") + "%");
         if (SystemUsage.ReadMemory() is { } mem) sb.AppendLine("memória: " + Format.Bytes(mem.Used) + " de " + Format.Bytes(mem.Total));
+        using (var hw = new HardwareUsage())
+        {
+            hw.Read();
+            for (var i = 0; i < 5; i++)
+            {
+                await Task.Delay(1500);
+                sw.Restart();
+                var s = hw.Read();
+                sb.AppendLine("GPU " + s.Gpu?.Percent.ToString("0.0") + "% " + s.Gpu?.MemoryUsed / (1 << 20) + " MB | disco " + s.Disk?.Percent.ToString("0.0") + "% (" + s.Disk?.Busiest + ") lê " + s.Disk?.ReadBps.ToString("0") + " grava " + s.Disk?.WriteBps.ToString("0")
+                              + " | rede " + s.Network?.DownMbps.ToString("0.00") + "/" + s.Network?.UpMbps.ToString("0.00") + " Mbps " + s.Network?.Percent?.ToString("0.0") + "% | leitura " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
+            }
+        }
         sw.Restart();
         var top = SystemUsage.TopPrograms(8);
         var listMs = sw.Elapsed.TotalMilliseconds;

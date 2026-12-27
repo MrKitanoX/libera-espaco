@@ -6,7 +6,7 @@
 - **Internet**: testa download, upload, ping e oscilação com servidores da Cloudflare, só quando você clica. Se ela recusar, usa um segundo servidor e mostra qual foi. Diz se a conexão serve para vídeo em 4K, chamadas e jogos, avisa quando o cabo ou o Wi-Fi limita a velocidade e guarda os últimos 50 testes no PC. O IP público não é guardado nem mostrado.
 - **Trocar o DNS** na página Internet: Cloudflare, Google, Quad9, OpenDNS, AdGuard ou os endereços que você digitar, com comparação do tempo de resposta. O servidor é testado antes e, se os sites pararem de abrir, a configuração anterior volta sozinha. "Desfazer troca" volta ao DNS de antes.
 - **Saúde dos discos**: estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e lido, erros e o que foi conferido em cada NVMe, SSD e HD, quando o disco informa. Avisa com o motivo em linguagem simples e orienta o backup. Inclui um teste de velocidade de leitura e gravação que não usa o cache do Windows.
-- **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.
+- **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU, memória, placa de vídeo, disco e rede ao vivo. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.
 - **Drivers antigos**: encontra versões substituídas que nenhum dispositivo usa, nem os desconectados. Cada driver é copiado e conferido antes de sair e pode ser devolvido em Backups.
 - **Reparo do Windows**: ferramentas oficiais com um clique (DISM e SFC, chkdsk, otimização de unidades, DNS, rede, ícones, Explorador, impressão, Microsoft Store), com andamento ao vivo e resultado em linguagem simples.
 
@@ -17,7 +17,7 @@
 - **Busca rápida** com Ctrl+K, F5 para atualizar a página e Ctrl+, para as Configurações.
 - O app lembra tamanho e posição da janela. Abrir de novo traz a janela já aberta para a frente.
 - **Ordenar** em todas as listas, por tamanho, nome, data e outros critérios de cada página, com um botão para inverter a ordem.
-- **Medidores circulares** para as porcentagens: vida útil e temperatura dos discos, uso de cada unidade no Início, processador e memória ao vivo em Meu computador.
+- **Medidores circulares** para as porcentagens: vida útil e temperatura dos discos, uso de cada unidade no Início, processador, memória, placa de vídeo, disco e rede ao vivo em Meu computador.
 - Todas as páginas seguem o mesmo desenho: filtros agrupados, total sempre visível, uma ação principal e o resto em menus.
 - Em avisos de ação perigosa, Enter cancela em vez de confirmar.
 
