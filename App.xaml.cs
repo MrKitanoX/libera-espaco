@@ -52,6 +52,12 @@ public partial class App : Application
             _ = RunHeadless(() => ScheduledCleanup.RunAsync(dryRun: HasArg(args, "--dry-run")), outFile ?? Path.Combine(Log.LogDirectory, "auto-clean-result.txt"));
             return;
         }
+        if (HasArg(args, "--disk-check"))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = RunHeadless(DiskWatch.RunAsync, outFile ?? Path.Combine(Log.LogDirectory, "disk-check-result.txt"));
+            return;
+        }
         if (ArgValue(args, "--diag") is { } module)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;

@@ -16,8 +16,10 @@ public sealed class DiskCard : ObservableObject
     private readonly DiskHealth _disk;
     private readonly DiskSpace? _space;
 
-    public DiskCard(DiskHealth disk, DiskSpace? space = null)
+    public DiskCard(DiskHealth disk, DiskSpace? space = null, IReadOnlyList<DiskSample>? history = null)
     {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        TrendText = string.Join(" ", new[] { DiskHistoryService.TrendText(disk, history ?? [], today), DiskHistoryService.WrittenText(history ?? []) }.Where(t => t.Length > 0));
         _disk = disk;
         _space = space;
         Facts = BuildFacts(disk);
@@ -84,6 +86,8 @@ public sealed class DiskCard : ObservableObject
     public IReadOnlyList<string> Checks { get; }
     public bool HasChecks => Checks.Count > 0;
     public string MissingText { get; }
+    /// <summary>Como a vida útil vem caindo.</summary>
+    public string TrendText { get; }
     public IReadOnlyList<SmartAttribute> Attributes => _disk.Smart;
     public bool HasAttributes => _disk.Smart.Count > 0;
 

@@ -41,6 +41,8 @@ public sealed class DiskHealth
 
     public DiskState State { get; set; }
     public IReadOnlyList<string> Reasons { get; set; } = [];
+    /// <summary>A única ressalva é a temperatura de agora.</summary>
+    public bool OnlyHot { get; set; }
 
     /// <summary>O disco entregou dados próprios (SMART), não só a opinião do Windows.</summary>
     public bool HasOwnData => Nvme is not null || Smart.Count > 0 || Statistics is not null;
@@ -212,9 +214,11 @@ public static class DiskHealthRules
         if (d.MediaErrors > 0)
             attention.Add(L.P(d.MediaErrors.Value, "O disco registrou {0} erro que não conseguiu corrigir.", "O disco registrou {0} erros que não conseguiu corrigir."));
 
+        var beforeHeat = attention.Count;
         if (d.Temperature >= TemperatureLimit(d)) attention.Add(L.F("Está quente: {0} °C.", d.Temperature));
         else if (d.Nvme is { } hot && (hot.CriticalWarning & 0x02) != 0) attention.Add(L.T("A temperatura está fora da faixa do fabricante."));
 
+        d.OnlyHot = critical.Count == 0 && beforeHeat == 0 && attention.Count > 0;
         if (critical.Count > 0) (d.State, d.Reasons) = (DiskState.Critical, [.. critical, .. attention]);
         else if (attention.Count > 0) (d.State, d.Reasons) = (DiskState.Attention, attention);
         else if (d.HasOwnData) (d.State, d.Reasons) = (DiskState.Healthy, [L.T("Nenhum sinal de problema.")]);

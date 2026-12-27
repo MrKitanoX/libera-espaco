@@ -5,6 +5,10 @@
              xmlns:s="clr-namespace:LiberaEspaco.Services"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
     <UserControl.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="/LiberaEspaco;component/Views/Controls/PageParts.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
         <!-- Um medidor: anel com o agora, detalhe e a linha do último minuto -->
         <DataTemplate x:Key="GaugeTemplate">
             <StackPanel>
@@ -30,6 +34,7 @@
                 <c:LiveChart Height="38" Margin="0,12,0,0" Points="{Binding Points, Mode=OneWay}" Maximum="{Binding ChartMaximum, Mode=OneWay}"/>
             </StackPanel>
         </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,10,24,16">
         <StackPanel>

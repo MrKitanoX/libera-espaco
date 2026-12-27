@@ -75,6 +75,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent shellexec
 
+; tarefas do Windows criadas pelo programa: sem ele, só dariam erro
+[UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""\LiberaEspaco\Limpeza automatica"" /F"; Flags: runhidden; RunOnceId: "DelCleanTask"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""\LiberaEspaco\Conferir discos"" /F"; Flags: runhidden; RunOnceId: "DelDiskTask"
+
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
 

@@ -53,6 +53,7 @@ public static class DiskHealthService
             if (d.Model.Length == 0) d.Model = L.F("Disco {0}", d.Number);
         }
         _last = (DateTime.UtcNow, list);
+        await Task.Run(() => DiskHistoryService.Record(list, DateOnly.FromDateTime(DateTime.Now)), CancellationToken.None);
         return list;
     }
 

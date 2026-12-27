@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Data;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Services;
+using LiberaEspaco.Views;
 
 namespace LiberaEspaco.ViewModels;
 
@@ -35,15 +36,49 @@ public sealed class DiskHealthViewModel : PageViewModel
     private string _notice = "";
     public string Notice { get => _notice; private set => Set(ref _notice, value); }
 
-    protected override Task OnFirstShowAsync() => LoadAsync();
+    private bool _watch, _watchReady;
+    /// <summary>Tarefa diária do Windows que avisa se um disco piorar.</summary>
+    public bool Watch { get => _watch; set { if (value != _watch) _ = SafeAsync(() => SetWatchAsync(value)); } }
+    public bool WatchReady { get => _watchReady; private set => Set(ref _watchReady, value); }
+
+    private async Task SetWatchAsync(bool on)
+    {
+        WatchReady = false;
+        try
+        {
+            var error = await Task.Run(() => on ? DiskWatch.Enable() : DiskWatch.Disable());
+            if (error is not null) ConfirmDialog.Show(Owner, L.T("Não foi possível salvar"), error, "OK", info: true);
+            else
+            {
+                Log.Info("Aviso de disco " + (on ? "ligado." : "desligado."));
+                Status(on ? L.T("Aviso ligado. O Windows confere os discos uma vez por dia.") : L.T("Aviso desligado."));
+            }
+        }
+        finally { await ReadWatchAsync(); }
+    }
+
+    private async Task ReadWatchAsync()
+    {
+        _watch = await Task.Run(DiskWatch.IsEnabled);
+        OnPropertyChanged(nameof(Watch));
+        WatchReady = true;
+    }
+
+    protected override Task OnFirstShowAsync()
+    {
+        _ = SafeAsync(ReadWatchAsync);
+        return LoadAsync();
+    }
 
     private Task LoadAsync() => RunBusyAsync(L.T("Lendo a saúde dos discos…"), async ct =>
     {
         var open = Disks.Where(d => d.IsExpanded).Select(d => d.Model).ToHashSet();
         _disks = await DiskHealthService.ReadAsync(ct);
-        var spaces = await Task.Run(() => _disks.Select(DiskCard.ReadSpace).ToList(), ct);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var extra = await Task.Run(() => _disks.Select(d => (Space: DiskCard.ReadSpace(d), History: DiskHistoryService.SamplesOf(d, _disks, today))).ToList(), ct);
+        await Task.Run(() => DiskHistoryService.MarkSeen(_disks), ct);
         Disks.Clear();
-        foreach (var (d, space) in _disks.Zip(spaces)) Disks.Add(new DiskCard(d, space) { IsExpanded = open.Contains(d.Model) });
+        foreach (var (d, x) in _disks.Zip(extra)) Disks.Add(new DiskCard(d, x.Space, x.History) { IsExpanded = open.Contains(d.Model) });
         OnPropertyChanged(nameof(CanSort));
         IsEmpty = Disks.Count == 0;
         Notice = DiskHealthService.IsElevated || IsEmpty ? "" : L.T("Abra o LiberaEspaço como administrador para ler todos os dados.");

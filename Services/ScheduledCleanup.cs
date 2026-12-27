@@ -13,9 +13,11 @@ public static class ScheduledCleanup
     private static readonly string[] DayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     public static readonly string[] DayLabels = [L.T("domingo"), L.T("segunda-feira"), L.T("terça-feira"), L.T("quarta-feira"), L.T("quinta-feira"), L.T("sexta-feira"), L.T("sábado")];
 
-    public static bool TaskExists()
+    public static bool TaskExists() => TaskExists(TaskName);
+
+    internal static bool TaskExists(string taskName)
     {
-        var (code, _) = ProcessUtil.Run("schtasks.exe", "/Query /TN \"" + TaskName + "\"", 20000);
+        var (code, _) = ProcessUtil.Run("schtasks.exe", "/Query /TN \"" + taskName + "\"", 20000);
         return code == 0;
     }
 
@@ -34,8 +36,6 @@ public static class ScheduledCleanup
     /// <summary>Cria (ou substitui) a tarefa. Retorna mensagem de erro, ou null em caso de sucesso.</summary>
     public static string? CreateTask(ScheduleSettings s)
     {
-        var exe = Environment.ProcessPath ?? "";
-        if (exe.Length == 0 || !File.Exists(exe)) return L.T("não foi possível localizar o executável");
         if (!TimeSpan.TryParse(s.Time, out var time)) time = new TimeSpan(12, 0, 0);
 
         var start = DateTime.Today.Add(time);
@@ -48,6 +48,16 @@ public static class ScheduledCleanup
                          "</Months></ScheduleByMonth>",
             _ => "<ScheduleByWeek><DaysOfWeek><" + DayNames[Math.Clamp(s.Day, 0, 6)] + "/></DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek>"
         };
+        var error = Register(TaskName, "Limpeza automática de temporários e caches configurada no LiberaEspaço.", "--auto-clean", start, schedule, "PT2H");
+        if (error is null) Log.Info("Limpeza automática agendada: " + Describe(s) + (ViewModels.MainViewModel.IsElevated ? "" : " (sem privilégios elevados)"));
+        return error;
+    }
+
+    /// <summary>Cria (ou substitui) uma tarefa que abre este programa com o argumento informado. Devolve o erro, ou null.</summary>
+    internal static string? Register(string taskName, string description, string argument, DateTime start, string schedule, string timeLimit)
+    {
+        var exe = Environment.ProcessPath ?? "";
+        if (exe.Length == 0 || !File.Exists(exe)) return L.T("não foi possível localizar o executável");
         var elevated = ViewModels.MainViewModel.IsElevated;
         string sid;
         using (var id = WindowsIdentity.GetCurrent()) sid = id.User?.Value ?? "";
@@ -55,22 +65,21 @@ public static class ScheduledCleanup
         var xml =
             "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n" +
             "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n" +
-            "  <RegistrationInfo><Author>LiberaEspaço</Author><Description>Limpeza automática de temporários e caches configurada no LiberaEspaço.</Description></RegistrationInfo>\n" +
+            "  <RegistrationInfo><Author>LiberaEspaço</Author><Description>" + SecurityElement.Escape(description) + "</Description></RegistrationInfo>\n" +
             "  <Triggers><CalendarTrigger><StartBoundary>" + start.ToString("yyyy-MM-ddTHH:mm:ss") + "</StartBoundary><Enabled>true</Enabled>" + schedule + "</CalendarTrigger></Triggers>\n" +
             "  <Principals><Principal id=\"Author\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>" + (elevated ? "HighestAvailable" : "LeastPrivilege") + "</RunLevel></Principal></Principals>\n" +
             "  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>" +
             "<StartWhenAvailable>true</StartWhenAvailable><RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable><IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>" +
-            "<AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><ExecutionTimeLimit>PT2H</ExecutionTimeLimit><Priority>7</Priority></Settings>\n" +
-            "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>--auto-clean</Arguments></Exec></Actions>\n" +
+            "<AllowStartOnDemand>true</AllowStartOnDemand><Enabled>true</Enabled><Hidden>false</Hidden><ExecutionTimeLimit>" + timeLimit + "</ExecutionTimeLimit><Priority>7</Priority></Settings>\n" +
+            "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>" + argument + "</Arguments></Exec></Actions>\n" +
             "</Task>\n";
 
         var tmp = Path.Combine(Path.GetTempPath(), "libera-espaco-task-" + Guid.NewGuid().ToString("N") + ".xml");
         try
         {
             File.WriteAllText(tmp, xml, Encoding.Unicode);
-            var (code, output) = ProcessUtil.Run("schtasks.exe", "/Create /TN \"" + TaskName + "\" /XML \"" + tmp + "\" /F", 30000);
+            var (code, output) = ProcessUtil.Run("schtasks.exe", "/Create /TN \"" + taskName + "\" /XML \"" + tmp + "\" /F", 30000);
             if (code != 0) return output.Trim().Length > 0 ? output.Trim() : "schtasks retornou " + code;
-            Log.Info("Limpeza automática agendada: " + Describe(s) + (elevated ? "" : " (sem privilégios elevados)"));
             return null;
         }
         finally { try { File.Delete(tmp); } catch { } }
@@ -78,11 +87,17 @@ public static class ScheduledCleanup
 
     public static string? DeleteTask()
     {
-        if (!TaskExists()) return null;
-        var (code, output) = ProcessUtil.Run("schtasks.exe", "/Delete /TN \"" + TaskName + "\" /F", 30000);
+        var error = Unregister(TaskName);
+        if (error is null) Log.Info("Limpeza automática desativada.");
+        return error;
+    }
+
+    internal static string? Unregister(string taskName)
+    {
+        if (!TaskExists(taskName)) return null;
+        var (code, output) = ProcessUtil.Run("schtasks.exe", "/Delete /TN \"" + taskName + "\" /F", 30000);
         if (code != 0) return output.Trim();
         ProcessUtil.Run("schtasks.exe", "/Delete /TN \"\\LiberaEspaco\" /F", 10000); // pasta vazia (ignora erro)
-        Log.Info("Limpeza automática desativada.");
         return null;
     }
 
