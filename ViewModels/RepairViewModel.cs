@@ -120,8 +120,6 @@ public sealed class RepairViewModel : PageViewModel
             _timer ??= NewTimer();
             _timer.Start();
             Refresh();
-            var window = Owner;
-            if (window is not null) window.Closing += OnWindowClosing;
             try
             {
                 var session = _session;
@@ -138,7 +136,6 @@ public sealed class RepairViewModel : PageViewModel
             }
             finally
             {
-                if (window is not null) window.Closing -= OnWindowClosing;
                 _timer.Stop();
                 _elapsed.Stop();
             }
@@ -193,22 +190,6 @@ public sealed class RepairViewModel : PageViewModel
         _stopRequested = true;
         CancelCommand.Execute(null);
         Refresh();
-    }
-
-    private void OnWindowClosing(object? sender, CancelEventArgs e)
-    {
-        if (e.Cancel || !IsBusy || _session is not { } s) return;
-        if (s.CancelMode == RepairCancelMode.Now)
-        {
-            // cancela e deixa a janela aberta até a ferramenta parar
-            e.Cancel = true;
-            if (!_stopRequested && ConfirmDialog.Show(Owner, L.T("Reparo em andamento"), L.F("{0} ainda está rodando. Cancele antes de fechar.", Title), L.T("Cancelar o reparo"), cancelText: L.T("Continuar")))
-                if (IsBusy) Stop();
-            return;
-        }
-        // sem parar o serviço de impressão ou o Explorador no meio, nem o DISM ou o SFC sem aviso
-        e.Cancel = !ConfirmDialog.Show(Owner, L.T("Reparo em andamento"),
-            L.F("{0} ainda está rodando. Fechar agora pode deixar o reparo pela metade.", Title), L.T("Fechar mesmo assim"), danger: true, cancelText: L.T("Continuar"));
     }
 
     /// <summary>Abre pelo Explorador já aberto, para o navegador não herdar os privilégios de administrador.</summary>

@@ -152,7 +152,7 @@ public sealed class DriversViewModel : PageViewModel
         RelayCommand.Refresh();
     }
 
-    public Task LoadAsync() => RunBusyAsync(L.T("Procurando drivers antigos…"), LoadCoreAsync);
+    public Task LoadAsync() => RunBusyAsync(L.T("Procurando drivers antigos…"), LoadCoreAsync, readOnly: true);
 
     private async Task LoadCoreAsync(CancellationToken ct)
     {
