@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using LiberaEspaco.ViewModels;
 
 namespace LiberaEspaco.Views.Pages;
@@ -37,6 +38,10 @@ public partial class ProgramsPage : UserControl
 
     private void AppList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        // só vale na própria linha: a barra de rolagem e a caixa de marcar também recebem cliques rápidos
+        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject source) return;
+        for (var d = source; d is not ListBoxItem; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is null or CheckBox) return;
         if (Vm?.SelectedApp is not null && Vm.ScanOnlyCommand.CanExecute(null)) Vm.ScanOnlyCommand.Execute(null);
     }
 }

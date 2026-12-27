@@ -113,15 +113,16 @@ public sealed class SettingsViewModel : ObservableObject
 
     public ObservableCollection<ExclusionRow> Exclusions { get; } = [];
 
+    public bool HasExclusions => Exclusions.Count > 0;
     public string ExclusionsSummary => Exclusions.Count == 0
-        ? L.T("Nenhuma exceção. Use \"Nunca sugerir\" nas listas de resquícios, sobras, duplicados, arquivos grandes ou aqui mesmo para adicionar uma pasta.")
+        ? L.T("Nenhuma exceção. Use \"Nunca sugerir\" nas listas ou adicione uma pasta.")
         : L.P(Exclusions.Count, "{0} item nunca é sugerido nas varreduras.", "{0} itens nunca são sugeridos nas varreduras.");
 
     public int SuppressedCount => SettingsService.Current.SuppressedConfirmations.Count;
     public string WarningsText => SuppressedCount == 0
         ? L.T("Todos os avisos de confirmação estão ativos.")
         : L.P(SuppressedCount, "{0} aviso de confirmação está desativado (você marcou \"Não mostrar este aviso novamente\").",
-                               L.T("{0} avisos de confirmação estão desativados (você marcou \"Não mostrar este aviso novamente\")."));
+                               "{0} avisos de confirmação estão desativados (você marcou \"Não mostrar este aviso novamente\").");
 
     public string DataFolder => Log.DataRoot;
 
@@ -144,6 +145,7 @@ public sealed class SettingsViewModel : ObservableObject
         foreach (var e in ExclusionService.List().OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase))
             Exclusions.Add(new ExclusionRow { Path = e.Path, SourceText = L.T(ExclusionService.SourceText(e.Source)), AddedText = e.Added.ToString("d") });
         OnPropertyChanged(nameof(ExclusionsSummary));
+        OnPropertyChanged(nameof(HasExclusions));
         OnPropertyChanged(nameof(SuppressedCount));
         OnPropertyChanged(nameof(WarningsText));
         OnPropertyChanged(nameof(LastCheckText));

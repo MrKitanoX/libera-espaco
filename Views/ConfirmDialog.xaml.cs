@@ -46,15 +46,17 @@ public partial class ConfirmDialog : Window
         if (owner is not null && owner.IsLoaded) dlg.Owner = owner;
         else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        dlg.TitleText.Text = L.T(title);
+        dlg.TitleText.Text = Translate(title);
         dlg.MessageText.Text = message;
-        dlg.OkButton.Content = confirmText;
+        dlg.OkText.Text = Translate(confirmText);
         dlg.CancelButton.Content = cancelText ?? L.T("Cancelar");
-        dlg.DontAskText.Text = L.T("Não mostrar este aviso novamente");
 
         if (danger)
         {
             dlg.OkButton.Style = (Style)dlg.FindResource("DangerButton");
+            // ação destrutiva: Enter não confirma por engano
+            dlg.OkButton.IsDefault = false;
+            dlg.CancelButton.IsDefault = true;
             dlg.IconGlyph.Text = "";
             dlg.IconGlyph.Foreground = (Brush)dlg.FindResource("DangerBrush");
             dlg.IconBadge.Background = (Brush)dlg.FindResource("DangerSoftBrush");
@@ -70,6 +72,9 @@ public partial class ConfirmDialog : Window
         }
         return dlg;
     }
+
+    /// <summary>Quem chama pode mandar o texto em português ou já traduzido.</summary>
+    internal static string Translate(string text) => L.IsEnglish && L.English.TryGetValue(text, out var en) ? en : text;
 
     private void Ok_Click(object sender, RoutedEventArgs e) { DialogResult = true; Close(); }
     private void Cancel_Click(object sender, RoutedEventArgs e) { DialogResult = false; Close(); }
