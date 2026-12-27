@@ -12,15 +12,25 @@ public sealed class DriveRow
     public long Total { get; init; }
     public long Free { get; init; }
     public double UsedPercent => Total > 0 ? (Total - Free) * 100.0 / Total : 0;
-    public bool IsLow => Total > 0 && (Free < 10L * 1024 * 1024 * 1024 || Free * 100.0 / Total < 10);
+    /// <summary>Menos de 10% livre, ou menos de 10 GB sem ser uma partição pequena quase vazia.</summary>
+    public bool IsLow => Total > 0 && (UsedPercent > 90 || Free < 10L * 1024 * 1024 * 1024 && UsedPercent > 75);
     public string Title => Label.Length > 0 ? Label + " (" + Name + ")" : Name;
     public string FreeText => L.F("{0} livres de {1}", Format.Bytes(Free), Format.Bytes(Total));
     public string PercentText => UsedPercent.ToString("0") + "%";
+
+    /// <summary>Identificador do volume no histórico.</summary>
+    public string VolumeId { get; init; } = "";
+    /// <summary>Espaço livre dos últimos 90 dias.</summary>
+    public IReadOnlyList<SpaceSample> History { get; init; } = [];
+    public bool HasHistory => History.Count >= 2;
+    public string ChangeText { get; init; } = "";
+    public string ForecastText { get; init; } = "";
+    public string HistoryName => L.F("Espaço livre em {0}", Title) + ". " + FreeText + ". " + ChangeText;
 }
 
 public sealed class HomeAlert
 {
-    public string Glyph { get; init; } = "";
+    public string Glyph { get; init; } = "\uE946";
     public string Title { get; init; } = "";
     public string Text { get; init; } = "";
     public string ActionText { get; init; } = "";
@@ -31,15 +41,7 @@ public sealed class HomeAlert
     public bool IsOk => Level == "ok";
 }
 
-public sealed class HomeShortcut
-{
-    public string Key { get; init; } = "";
-    public string Title { get; init; } = "";
-    public string Text { get; init; } = "";
-    public string Glyph { get; init; } = "";
-}
-
-/// <summary>Página Início: espaço das unidades, o que o LiberaEspaço já liberou, alertas e atalhos.</summary>
+/// <summary>Página Início: espaço das unidades, quanto dá para liberar, sugestões e o que o LiberaEspaço já fez.</summary>
 public sealed class HomeViewModel : PageViewModel
 {
     private readonly ShellViewModel _shell;
@@ -49,15 +51,6 @@ public sealed class HomeViewModel : PageViewModel
         _shell = shell;
         RefreshCommand = new RelayCommand(() => _ = RefreshAsync(), () => !IsBusy && !IsAnalyzing);
         GoCommand = new RelayCommand(p => { if (p is string k) _shell.CurrentKey = k; });
-        Shortcuts =
-        [
-            new() { Key = "programas", Title = L.T("Desinstalar programas"), Text = L.T("Remove o programa e varre os resquícios."), Glyph = "" },
-            new() { Key = "limpeza", Title = L.T("Liberar espaço"), Text = L.T("Temporários, caches, Lixeira e mais."), Glyph = "" },
-            new() { Key = "sobras", Title = L.T("Sobras antigas"), Text = L.T("Pastas de programas que já saíram do PC."), Glyph = "" },
-            new() { Key = "disco", Title = L.T("Analisador de disco"), Text = L.T("Veja o que ocupa espaço, pasta por pasta."), Glyph = "" },
-            new() { Key = "inicializacao", Title = L.T("Inicialização"), Text = L.T("Escolha o que abre com o Windows."), Glyph = "" },
-            new() { Key = "atualizacoes", Title = L.T("Atualizações"), Text = L.T("Atualize seus programas pelo winget."), Glyph = "" },
-        ];
     }
 
     public RelayCommand RefreshCommand { get; }
@@ -65,7 +58,7 @@ public sealed class HomeViewModel : PageViewModel
 
     public ObservableCollection<DriveRow> Drives { get; } = [];
     public ObservableCollection<HomeAlert> Alerts { get; } = [];
-    public IReadOnlyList<HomeShortcut> Shortcuts { get; }
+    public bool HasAlerts => Alerts.Count > 0;
 
     private bool _isAnalyzing;
     public bool IsAnalyzing { get => _isAnalyzing; private set { if (Set(ref _isAnalyzing, value)) RelayCommand.Refresh(); } }
@@ -106,7 +99,7 @@ public sealed class HomeViewModel : PageViewModel
             var s = SettingsService.Current.Stats;
             if (s.LastCleanup is not { } d) return L.T("Nunca");
             var days = (DateTime.Now.Date - d.Date).Days;
-            return days == 0 ? L.T("Hoje") : days == 1 ? L.T("Ontem") : L.P(days, "Há {0} dia", "Há {0} dias");
+            return days <= 0 ? L.T("Hoje") : days == 1 ? L.T("Ontem") : L.P(days, "Há {0} dia", "Há {0} dias");
         }
     }
 
@@ -122,71 +115,110 @@ public sealed class HomeViewModel : PageViewModel
     private string _cleanableText = "…";
     public string CleanableText { get => _cleanableText; private set => Set(ref _cleanableText, value); }
 
+    private string _cleanableDetail = "";
+    public string CleanableDetail { get => _cleanableDetail; private set => Set(ref _cleanableDetail, value); }
+
     private string _alertsSummary = "";
     public string AlertsSummary { get => _alertsSummary; private set => Set(ref _alertsSummary, value); }
 
     protected override Task OnFirstShowAsync() => RefreshAsync();
 
-    /// <summary>Atualiza os números baratos (unidades e estatísticas) sem refazer a análise.</summary>
-    public void RefreshQuick()
+    /// <summary>O que muda o resultado da análise e pode acontecer em outra página.</summary>
+    private (DateTime?, long, long, int, bool)? _analyzedState;
+    private static (DateTime?, long, long, int, bool) CurrentState()
     {
-        LoadDrives();
-        foreach (var p in new[] { nameof(TotalFreedText), nameof(TotalFreedDetail), nameof(UninstalledText), nameof(LastCleanupText), nameof(LastCleanupDetail), nameof(Greeting) })
-            OnPropertyChanged(p);
+        var s = SettingsService.Current;
+        return (s.Stats.LastCleanup, s.Stats.CleanedBytes, s.Stats.RecycledBytes, s.Stats.ProgramsUninstalled, s.Schedule.Enabled);
     }
 
-    private void LoadDrives()
+    /// <summary>Atualiza os números baratos (unidades e estatísticas). Só refaz a análise se algo foi limpo ou agendado desde a última.</summary>
+    public void RefreshQuick()
     {
-        Drives.Clear();
+        foreach (var p in new[] { nameof(TotalFreedText), nameof(TotalFreedDetail), nameof(UninstalledText), nameof(LastCleanupText), nameof(LastCleanupDetail), nameof(Greeting) })
+            OnPropertyChanged(p);
+        if (!IsAnalyzing && _analyzedState is { } state && state != CurrentState()) _ = RefreshAsync();
+        else _ = LoadDrivesAsync();
+    }
+
+    private Task? _drivesTask;
+
+    /// <summary>Lê as unidades fora da interface (um disco dormindo demora a responder). Uma leitura por vez.</summary>
+    private Task LoadDrivesAsync() => _drivesTask is { IsCompleted: false } running ? running : _drivesTask = LoadDrivesCoreAsync();
+
+    private async Task LoadDrivesCoreAsync()
+    {
+        try
+        {
+            var rows = await Task.Run(ReadDrives);
+            Drives.Clear();
+            foreach (var d in rows) Drives.Add(d);
+        }
+        catch (Exception ex) { Log.Error("Falha ao ler as unidades", ex); }
+    }
+
+    private static List<DriveRow> ReadDrives()
+    {
+        var rows = new List<DriveRow>();
         foreach (var d in DriveInfo.GetDrives())
         {
             try
             {
                 if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
-                Drives.Add(new DriveRow { Name = d.Name.TrimEnd('\\'), Label = d.VolumeLabel, Total = d.TotalSize, Free = d.AvailableFreeSpace });
+                rows.Add(new DriveRow { Name = d.Name.TrimEnd('\\'), Label = d.VolumeLabel, Total = d.TotalSize, Free = d.AvailableFreeSpace, VolumeId = SpaceHistoryService.VolumeId(d.Name) });
             }
             catch { /* unidade que sumiu ou sem permissão */ }
         }
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var history = SpaceHistoryService.Record(rows.Select(r => new VolumeReading(r.VolumeId, r.Name, r.Free, r.Total)).ToList(), today);
+        return rows.Select(r =>
+        {
+            var samples = history.GetValueOrDefault(r.VolumeId) ?? [];
+            return new DriveRow
+            {
+                Name = r.Name, Label = r.Label, Total = r.Total, Free = r.Free, VolumeId = r.VolumeId,
+                History = samples.Where(s => s.Date > today.AddDays(-90)).ToList(),
+                ChangeText = SpaceTrend.ChangeText(SpaceTrend.Compare(samples)),
+                ForecastText = SpaceTrend.ForecastText(SpaceTrend.DaysUntilFull(samples))
+            };
+        }).ToList();
     }
 
     public async Task RefreshAsync()
     {
         if (IsAnalyzing) return;
         IsAnalyzing = true;
-        RefreshQuick();
         CleanableText = "…";
+        CleanableDetail = "";
         AlertsSummary = L.T("Analisando o computador…");
+        var alerts = new List<HomeAlert>();
+        Exception? failure = null;
         try
         {
-            var alerts = new List<HomeAlert>();
+            _analyzedState = CurrentState();
+            RefreshQuick();
+            await LoadDrivesAsync();
 
             foreach (var d in Drives.Where(d => d.IsLow))
                 alerts.Add(new HomeAlert
                 {
-                    Level = "warn", Glyph = "", Target = "disco", ActionText = L.T("Analisar disco"),
+                    Level = "warn", Glyph = "\uEDA2", Target = "disco", ActionText = L.T("Analisar disco"),
                     Title = L.F("Pouco espaço em {0}", d.Name),
                     Text = L.F("Restam {0} ({1:0}% livre). Veja o que mais ocupa espaço.", Format.Bytes(d.Free), 100 - d.UsedPercent)
                 });
 
             // o que dá para limpar com as categorias padrão (mesma análise da página Liberar espaço)
-            var cats = CleanupService.BuildCategories().Where(c => c.DefaultSelected && c.IsAvailable && !c.SizeUnknown).ToList();
+            var cats = await Task.Run(() => CleanupService.BuildCategories().Where(c => c.DefaultSelected && c.IsAvailable && !c.SizeUnknown).ToList());
             await CleanupService.AnalyzeAsync(cats, CancellationToken.None);
-            var cleanable = cats.Sum(c => c.SizeBytes);
-            CleanableText = Format.Bytes(cleanable);
-            if (cleanable > 500L * 1024 * 1024)
-                alerts.Add(new HomeAlert
-                {
-                    Level = cleanable > 2L * 1024 * 1024 * 1024 ? "warn" : "info", Glyph = "", Target = "limpeza", ActionText = L.T("Liberar espaço"),
-                    Title = L.F("{0} podem ser liberados", Format.Bytes(cleanable)),
-                    Text = string.Join(", ", cats.Where(c => c.SizeBytes > 0).OrderByDescending(c => c.SizeBytes).Take(3).Select(c => L.T(c.Name))) + "."
-                });
+            CleanableText = Format.Bytes(cats.Sum(c => c.SizeBytes));
+            var top = cats.Where(c => c.SizeBytes > 0).OrderByDescending(c => c.SizeBytes).Take(3).Select(c => c.Name).ToList();
+            CleanableDetail = top.Count == 0 ? L.T("Nada para limpar agora.") : string.Join(", ", top) + ".";
 
             var startup = await StartupService.LoadAsync();
             var enabled = startup.Count(i => i.IsEnabled && i.Source != StartupSource.Service);
             if (enabled >= 8)
                 alerts.Add(new HomeAlert
                 {
-                    Level = enabled >= 15 ? "warn" : "info", Glyph = "", Target = "inicializacao", ActionText = L.T("Revisar"),
+                    Level = enabled >= 15 ? "warn" : "info", Glyph = "\uE7E8", Target = "inicializacao", ActionText = L.T("Revisar"),
                     Title = L.P(enabled, "{0} programa abre com o Windows", "{0} programas abrem com o Windows"),
                     Text = L.T("Desativar os que você não usa deixa o computador ligar mais rápido.")
                 });
@@ -196,7 +228,7 @@ public sealed class HomeViewModel : PageViewModel
             if (!schedule.Enabled && (last is null || (DateTime.Now - last.Value).TotalDays > 30))
                 alerts.Add(new HomeAlert
                 {
-                    Glyph = "", Target = "limpeza", ActionText = L.T("Agendar"),
+                    Glyph = "\uE823", Target = "limpeza", ActionText = L.T("Agendar"),
                     Title = L.T("Limpeza automática desligada"),
                     Text = L.T("Agende uma limpeza semanal para o espaço não voltar a acabar.")
                 });
@@ -209,7 +241,7 @@ public sealed class HomeViewModel : PageViewModel
             if (backups > 1024L * 1024 * 1024)
                 alerts.Add(new HomeAlert
                 {
-                    Glyph = "", Target = "backups", ActionText = L.T("Ver backups"),
+                    Glyph = "\uE81C", Target = "backups", ActionText = L.T("Ver backups"),
                     Title = L.F("Backups ocupam {0}", Format.Bytes(backups)),
                     Text = L.T("Exclua os backups antigos que você não vai mais precisar restaurar.")
                 });
@@ -217,20 +249,24 @@ public sealed class HomeViewModel : PageViewModel
             if (alerts.Count == 0)
                 alerts.Add(new HomeAlert
                 {
-                    Level = "ok", Glyph = "", Title = L.T("Tudo certo por aqui"),
+                    Level = "ok", Glyph = "\uE73E", Title = L.T("Tudo certo por aqui"),
                     Text = L.T("Nenhum problema encontrado. Volte de vez em quando ou agende a limpeza automática.")
                 });
-
-            Alerts.Clear();
-            foreach (var a in alerts.OrderByDescending(a => a.IsWarn)) Alerts.Add(a);
-            var warn = alerts.Count(a => a.IsWarn);
-            AlertsSummary = warn == 0 ? L.T("Nenhum alerta importante.") : L.P(warn, "{0} item pede atenção.", "{0} itens pedem atenção.");
         }
         catch (Exception ex)
         {
             Log.Error("Falha ao montar o painel Início", ex);
-            AlertsSummary = L.T("Não foi possível analisar tudo: ") + ex.Message;
+            failure = ex;
+            if (CleanableText == "…") CleanableText = L.T("Não informado");
         }
         finally { IsAnalyzing = false; }
+
+        // mesmo com falha no meio, mostra os alertas que já foram encontrados
+        Alerts.Clear();
+        foreach (var a in alerts.OrderByDescending(a => a.IsWarn)) Alerts.Add(a);
+        OnPropertyChanged(nameof(HasAlerts));
+        var warn = alerts.Count(a => a.IsWarn);
+        AlertsSummary = failure is not null ? L.T("Não foi possível analisar tudo: ") + failure.Message
+            : warn == 0 ? L.T("Nenhum alerta importante.") : L.P(warn, "{0} item pede atenção.", "{0} itens pedem atenção.");
     }
 }
