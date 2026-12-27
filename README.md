@@ -3,7 +3,7 @@
 Desinstalador, limpador e otimizador para Windows 10/11. Desinstala programas e faz uma **varredura profunda de
 resquícios** (pastas, AppData, atalhos, registro, serviços, tarefas agendadas e PATH), limpa temporários e caches,
 mostra o que ocupa o disco, encontra arquivos duplicados e esquecidos, controla o que abre com o Windows, atualiza
-programas pelo winget e organiza o menu do botão direito. Tudo que é removido fica com backup e pode ser restaurado.
+programas pelo winget, mostra a saúde dos discos, testa a velocidade da internet e roda os reparos oficiais do Windows. Tudo que é removido fica com backup e pode ser restaurado.
 Interface moderna com tema escuro ou claro, em português ou inglês, sem dependências externas (C# / WPF / .NET 8).
 
 Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
@@ -12,7 +12,7 @@ Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
 
 | Página | O que faz |
 |---|---|
-| **Início** | Espaço livre de cada unidade, alertas com atalhos para resolver (disco quase cheio, limpeza disponível, inicialização carregada, limpeza automática desligada, backups grandes) e o total já liberado. |
+| **Início** | Quanto dá para liberar agora, espaço de cada unidade com histórico dos últimos 90 dias, sugestões (disco quase cheio, disco com problema, inicialização carregada, backups grandes) e o total já liberado. |
 | **Programas** | Lista programas (64/32 bits, HKLM e HKCU) e apps da Microsoft Store. Roda o desinstalador oficial (MSI, Inno Setup, NSIS, Squirrel, Store), com modo silencioso opcional, e depois varre os resquícios. "Remover à força" serve para entradas quebradas. Marque vários programas (ou todos os visíveis) para desinstalar em lote ou só varrer, e revise os resquícios de todos numa lista só. Pesquisa no Google para o programa e para cada resquício. |
 | **Sobras antigas** | Procura pastas deixadas por programas já desinstalados em AppData, ProgramData e Program Files, e atalhos que apontam para programas que não existem mais. Uma pasta só é oferecida se nenhum programa instalado, jogo da Steam ou da Epic, processo, serviço, item de inicialização, driver ou componente oculto a usar, e se nada nela mudou dentro do prazo escolhido (6 meses por padrão). Pastas que parecem ter jogos salvos vêm desmarcadas. |
 | **Liberar espaço** | Limpeza por categoria: temporários do usuário e do Windows, cache de navegadores e aplicativos, cache de Internet, miniaturas, relatórios de erro, logs, shaders da GPU, ferramentas de desenvolvimento e Lixeira. Privacidade (histórico, cookies e preenchimento automático) vem desmarcada. Componentes do Windows: cache do Windows Update, Otimização de Entrega, Windows.old, limpeza do WinSxS pelo DISM, pontos de restauração antigos e logs do sistema. Oferece fechar os navegadores abertos antes. |
@@ -23,6 +23,11 @@ Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
 | **Inicialização** | Programas do registro Run, pastas Inicializar, tarefas de logon e boot e serviços automáticos de terceiros. Desativar usa o mesmo mecanismo do Gerenciador de Tarefas e pode ser desfeito; excluir guarda backup. Aponta entradas para arquivos que não existem mais. |
 | **Atualizações** | Lista e instala atualizações pelo winget (fonte oficial `winget`), em modo silencioso. |
 | **Menu e extensões** | Oculta itens do menu do botão direito (verbos e extensões do shell) de forma reversível. Lista as extensões de Chrome, Edge, Brave, Opera, Vivaldi e Firefox com a loja de origem, permissões amplas e instalações repetidas, e abre a página de extensões do navegador no perfil certo. |
+| **Drivers antigos** | Encontra versões substituídas de drivers que nenhum dispositivo usa, nem os desconectados. Cada driver é exportado e conferido antes de sair, e a remoção nunca é forçada. |
+| **Meu computador** | Processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. A ficha pode ser copiada para pedir suporte. |
+| **Saúde dos discos** | Estado, vida útil restante, temperatura, tempo ligado e total gravado de cada NVMe, SSD e HD, quando o disco informa, e teste de velocidade de leitura e gravação. |
+| **Internet** | Testa download, upload, ping e oscilação, diz para que a conexão serve e guarda os últimos 50 testes no PC. |
+| **Reparo do Windows** | Ferramentas oficiais com um clique: DISM e SFC, chkdsk, otimização de unidades, cache DNS, redefinição da rede, ícones e miniaturas, Explorador, fila de impressão e cache da Microsoft Store. |
 | **Backups** | Todas as sessões de remoção com o que foi salvo: chaves e serviços em `.reg`, tarefas em `.xml`, arquivos na Lixeira. Restaura item por item, avisando quando a pasta do programa já não existe. |
 
 ## Segurança
@@ -101,15 +106,23 @@ No GitHub, `.github/workflows/ci.yml` compila e roda os testes a cada envio. `re
 ## Linha de comando
 
 ```powershell
-LiberaEspaco.exe --page disco                                      # abre numa página (inicio, programas, sobras, limpeza, disco, grandes, duplicados, inicializacao, atualizacoes, contexto, backups, configuracoes, sobre)
+LiberaEspaco.exe --page disco                                      # abre numa página (inicio, programas, sobras, drivers, limpeza, disco, grandes, duplicados, sistema, saude, internet, inicializacao, atualizacoes, contexto, reparo, backups, configuracoes, sobre)
 LiberaEspaco.exe --lang en --theme light                           # idioma (pt, en, system) e tema (dark, light, system) só nesta execução
 LiberaEspaco.exe --no-update-check                                 # não consulta o GitHub ao abrir
 LiberaEspaco.exe --auto-clean                                      # limpeza automática com as categorias salvas (usado pela tarefa agendada)
 LiberaEspaco.exe --auto-clean --dry-run --out resultado.txt        # simula a limpeza automática
 LiberaEspaco.exe --scan "Nome do programa" --out resultado.txt     # varredura de resquícios sem interface
 LiberaEspaco.exe --scan-ui "Nome do programa"                      # abre já com a varredura
-LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnóstico: startup, disk, large, dupes, updates, contextmenu, extensions, cleanup-analyze, backups, update-check, exclusions, notify
+LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnóstico: startup, disk, large, dupes, updates, contextmenu, extensions, cleanup-analyze, backups, update-check, exclusions, notify, drivers, system, diskhealth, diskbench, speedtest, repair, history, render
 ```
+
+## Atalhos do teclado
+
+| Tecla | Ação |
+|---|---|
+| `Ctrl+K` | Busca rápida de páginas |
+| `F5` | Atualiza a página aberta |
+| `Ctrl+,` | Abre as Configurações |
 
 ## Arquivos do app
 
@@ -124,8 +137,11 @@ LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnósti
 - Revise os itens de confiança **baixa** antes de marcá-los: são nomes parecidos ou pastas de fabricante.
 - Limpar Windows.old impede voltar para a versão anterior do Windows. A limpeza do WinSxS pode levar vários minutos.
 - O Windows só cria um ponto de restauração por 24 horas, por padrão.
-- A única conexão feita pelo app é a consulta à última release no GitHub ao abrir (e o download do instalador, se você
-  pedir). Desligue em Configurações > Atualizações e notificações.
+- O app só se conecta sozinho para consultar a última release no GitHub ao abrir. Desligue em Configurações >
+  Atualizações e notificações. As outras conexões só acontecem quando você pede: baixar o instalador novo, procurar
+  atualizações pelo winget e testar a internet, que usa servidores da Cloudflare e pode gastar centenas de MB.
+- A Cloudflare limita testes seguidos da mesma rede. Se isso acontecer, o app mostra quando tentar de novo.
+- O teste de velocidade do disco grava um arquivo temporário de até 1 GB e o apaga no fim.
 
 ## Licença
 
