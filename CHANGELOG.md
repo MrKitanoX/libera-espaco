@@ -16,8 +16,25 @@
 - **Busca rápida** com Ctrl+K, F5 para atualizar a página e Ctrl+, para as Configurações.
 - O app lembra tamanho e posição da janela. Abrir de novo traz a janela já aberta para a frente.
 
-@@VISUAL@@
-### Correções
+- **Medidores circulares** para as porcentagens: vida útil e temperatura dos discos, uso de cada unidade no Início, processador e memória ao vivo em Meu computador.
+- Todas as páginas seguem o mesmo desenho: filtros agrupados, total sempre visível, uma ação principal e o resto em menus.
+- Em avisos de ação perigosa, Enter cancela em vez de confirmar.
+
+### Limpeza e arquivos
+- Novas categorias de limpeza: logs de aplicativos (marcada), músicas em cache do Spotify, cache de mídia da Adobe e instaladores de driver da NVIDIA (desmarcadas). Mais caches de shaders e de desenvolvimento.
+- A lista de programas instalados pode ser exportada em CSV ou texto.
+- Cancelar uma limpeza para na hora e informa o que já foi liberado.
+
+### Correções de segurança dos seus arquivos
+- **Duplicados**: arquivos de 64 a 128 KB com começo igual e final diferente podiam aparecer como idênticos. Além disso, depois de uma primeira exclusão era possível apagar a última cópia. Agora a cópia que fica é conferida de novo antes de qualquer exclusão.
+- **Liberar espaço**: preserva os logins da Steam e da Epic, alterações do Office ainda não enviadas ao OneDrive e, por padrão, as músicas baixadas do Spotify. Arquivos temporários recém-criados com data antiga não são mais apagados.
+- **Sobras antigas**: pastas que não puderam ser lidas não aparecem mais como vazias.
+- **Analisador de disco**: não deixa apagar `Users`, `AppData` nem pastas que contêm pastas do sistema.
+- **Pontos de restauração**: mantém o mais recente de cada unidade, não só um no PC inteiro.
+- "Só varrer" em um programa ainda instalado não marca mais nada sozinho.
+- As ferramentas do Windows são sempre chamadas pelo caminho completo.
+
+### Outras correções
 - Fechar o app durante uma operação em andamento agora pede confirmação.
 - Texto escuro nos botões coloridos do tema claro.
 - O Início mostrava números antigos ao voltar de uma limpeza e travava esperando discos lentos.
