@@ -11,10 +11,10 @@ public sealed record MemoryUsage(long Used, long Total)
     public double Percent => Total > 0 ? Used * 100.0 / Total : 0;
 }
 
-/// <summary>Um programa e a soma da memória privada dos processos dele.</summary>
-public sealed record ProgramUsage(string Exe, int Count, long Bytes, int MainPid);
+/// <summary>Um programa e a soma do que os processos dele usam: bytes, bytes por segundo ou porcentagem, conforme a lista.</summary>
+public sealed record ProgramUsage(string Exe, int Count, double Amount, int MainPid);
 
-/// <summary>CPU, memória e programas que mais usam memória, por APIs nativas e sem privilégios.</summary>
+/// <summary>CPU, memória e lista de processos, por APIs nativas e sem privilégios.</summary>
 public sealed class SystemUsage
 {
     private (long Idle, long Total)? _last;
@@ -41,21 +41,19 @@ public sealed class SystemUsage
         return SystemInfoNative.GlobalMemoryStatusEx(ref m) ? new((long)(m.ullTotalPhys - m.ullAvailPhys), (long)m.ullTotalPhys) : null;
     }
 
-    /// <summary>Os programas que mais usam memória, somados por nome. Mesma conta do Gerenciador de Tarefas (memória privada em uso).</summary>
-    public static IReadOnlyList<ProgramUsage> TopPrograms(int count) => Group(ReadProcesses(), count);
-
-    internal static IReadOnlyList<ProgramUsage> Group(IEnumerable<(int Pid, string Name, long Bytes)> processes, int count)
-        => processes.Where(p => p.Bytes > 0 && !IsSystem(p.Pid, p.Name))
+    /// <summary>Os maiores valores, somados por nome de programa.</summary>
+    internal static IReadOnlyList<ProgramUsage> Group(IEnumerable<(int Pid, string Name, double Amount)> processes, int count)
+        => processes.Where(p => p.Amount > 0 && !IsSystem(p.Pid, p.Name))
             .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new ProgramUsage(g.Key, g.Count(), g.Sum(p => p.Bytes), g.MaxBy(p => p.Bytes).Pid))
-            .OrderByDescending(p => p.Bytes).ThenBy(p => p.Exe, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new ProgramUsage(g.Key, g.Count(), g.Sum(p => p.Amount), g.MaxBy(p => p.Amount).Pid))
+            .OrderByDescending(p => p.Amount).ThenBy(p => p.Exe, StringComparer.OrdinalIgnoreCase)
             .Take(count).ToList();
 
     /// <summary>Partes do próprio Windows sem executável (memória comprimida, registro) não são programas.</summary>
     private static bool IsSystem(int pid, string name)
         => pid is 0 or 4 || name.Length == 0 || name is "Memory Compression" or "Registry" or "Secure System" or "MemCompression";
 
-    private static List<(int, string, long)> ReadProcesses()
+    internal static List<ProcessSample> ReadProcesses()
     {
         const int processInformation = 5, lengthMismatch = unchecked((int)0xC0000004);
         var size = 1 << 20;
@@ -67,13 +65,15 @@ public sealed class SystemUsage
                 var status = SystemInfoNative.NtQuerySystemInformation(processInformation, buffer, size, out var needed);
                 if (status == lengthMismatch && size < 64 << 20) { size = Math.Max(size * 2, needed + (64 << 10)); continue; }
                 if (status != 0) throw new InvalidOperationException("NtQuerySystemInformation 0x" + status.ToString("X8"));
-                // SYSTEM_PROCESS_INFORMATION de 64 bits: memória privada em 8, nome em 56 (UNICODE_STRING), PID em 80
-                var list = new List<(int, string, long)>();
+                // SYSTEM_PROCESS_INFORMATION de 64 bits: memória privada em 8 (a mesma do Gerenciador de Tarefas), abertura em 32,
+                // CPU de usuário e de kernel em 40 e 48, nome em 56 (UNICODE_STRING), PID em 80, bytes lidos e gravados em 232 e 240
+                var list = new List<ProcessSample>();
                 for (var p = buffer; ;)
                 {
                     var chars = Marshal.ReadInt16(p, 56) / 2;
                     var text = Marshal.ReadIntPtr(p, 64);
-                    list.Add(((int)Marshal.ReadInt64(p, 80), text == IntPtr.Zero || chars <= 0 ? "" : Marshal.PtrToStringUni(text, chars), Marshal.ReadInt64(p, 8)));
+                    list.Add(new((int)Marshal.ReadInt64(p, 80), text == IntPtr.Zero || chars <= 0 ? "" : Marshal.PtrToStringUni(text, chars), Marshal.ReadInt64(p, 8),
+                        Marshal.ReadInt64(p, 40) + Marshal.ReadInt64(p, 48), Marshal.ReadInt64(p, 232) + Marshal.ReadInt64(p, 240), Marshal.ReadInt64(p, 32)));
                     var next = Marshal.ReadInt32(p);
                     if (next == 0) return list;
                     p += next;
@@ -104,7 +104,7 @@ public sealed class SystemUsage
 
     /// <summary>Executável de cada processo que este usuário consegue consultar.</summary>
     public static List<string> RunningPaths()
-        => ReadProcesses().Select(p => p.Item1).Where(pid => pid > 4).Select(ProcessPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        => ReadProcesses().Select(p => p.Pid).Where(pid => pid > 4).Select(ProcessPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     private static string? ProcessPath(int pid)
     {

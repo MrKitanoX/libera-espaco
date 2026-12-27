@@ -6,8 +6,8 @@ using LiberaEspaco.Native;
 
 namespace LiberaEspaco.Services;
 
-/// <summary>Uso da placa de vídeo mais ocupada e memória de vídeo em uso (null se o Windows não informa).</summary>
-public sealed record GpuUsage(double Percent, long? MemoryUsed);
+/// <summary>Uso da placa de vídeo mais ocupada, memória de vídeo em uso e temperatura em °C (null se o Windows não informa).</summary>
+public sealed record GpuUsage(double Percent, long? MemoryUsed, double? Temperature = null);
 
 /// <summary>Uso do disco mais ocupado e o tráfego de todos, em bytes por segundo.</summary>
 public sealed record DiskUsage(double Percent, string Busiest, double ReadBps, double WriteBps);
@@ -15,7 +15,7 @@ public sealed record DiskUsage(double Percent, string Busiest, double ReadBps, d
 /// <summary>Tráfego do adaptador ligado à internet. Percent null quando a velocidade do link não é conhecida (VPN).</summary>
 public sealed record NetworkUsage(double DownMbps, double UpMbps, double? Percent);
 
-public sealed record HardwareSample(GpuUsage? Gpu, DiskUsage? Disk, NetworkUsage? Network);
+public sealed record HardwareSample(GpuUsage? Gpu, DiskUsage? Disk, NetworkUsage? Network, IReadOnlyDictionary<int, double>? GpuByProcess = null);
 
 /// <summary>GPU, disco e rede ao vivo. Cada leitura vale pelo tempo desde a anterior; a primeira não tem valores.</summary>
 public sealed partial class HardwareUsage : IDisposable
@@ -39,8 +39,12 @@ public sealed partial class HardwareUsage : IDisposable
         var ok = _pdh.Collect() && !_first;
         _first = false;
         if (!ok) return new(null, null, network);
-        return new(Gpu(PerfCounters.Read(_gpu), PerfCounters.Read(_gpuMemory)),
-            Disk(PerfCounters.Read(_diskIdle), PerfCounters.Read(_diskRead).Sum(v => v.Value), PerfCounters.Read(_diskWrite).Sum(v => v.Value)), network);
+        var (engines, memory) = (PerfCounters.Read(_gpu), PerfCounters.Read(_gpuMemory));
+        var gpu = Gpu(engines, memory);
+        // com vídeo integrado e placa dedicada, vale a que tem mais memória em uso, como na leitura da memória
+        if (gpu is not null && memory.Count > 0) gpu = gpu with { Temperature = GpuTemperature.Read(memory.MaxBy(m => m.Value).Instance) };
+        return new(gpu,
+            Disk(PerfCounters.Read(_diskIdle), PerfCounters.Read(_diskRead).Sum(v => v.Value), PerfCounters.Read(_diskWrite).Sum(v => v.Value)), network, GpuByProcess(engines));
     }
 
     [GeneratedRegex(@"luid_\w+?_phys_\d+(_eng_\d+)?")]
@@ -53,6 +57,14 @@ public sealed partial class HardwareUsage : IDisposable
         var busiest = engines.GroupBy(e => EngineRx().Match(e.Instance).Value).Max(g => g.Sum(e => e.Value));
         return new(Math.Clamp(busiest, 0, 100), memory.Count == 0 ? null : (long)memory.Max(m => m.Value));
     }
+
+    [GeneratedRegex(@"^pid_(\d+)_")]
+    private static partial Regex PidRx();
+
+    /// <summary>Cada programa vale pelo motor que ele mais ocupa, como no Gerenciador de Tarefas.</summary>
+    internal static IReadOnlyDictionary<int, double> GpuByProcess(IReadOnlyList<(string Instance, double Value)> engines)
+        => engines.Select(e => (Pid: PidRx().Match(e.Instance), e.Value)).Where(e => e.Pid.Success)
+            .GroupBy(e => int.Parse(e.Pid.Groups[1].Value)).ToDictionary(g => g.Key, g => Math.Clamp(g.Max(e => e.Value), 0, 100));
 
     /// <summary>Instâncias como "0 C:" e "1 D: E:"; "_Total" é a média e fica de fora.</summary>
     internal static DiskUsage? Disk(IReadOnlyList<(string Instance, double Value)> idle, double read, double write)

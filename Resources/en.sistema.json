@@ -63,5 +63,14 @@
  "Lendo {0}/s, gravando {1}/s": "Reading {0}/s, writing {1}/s",
  "Disco mais ocupado: {0}": "Busiest disk: {0}",
  "Sem conexão": "No connection",
- "Download e upload agora. A porcentagem é da velocidade do cabo ou do Wi-Fi até o roteador, não do seu plano.": "Download and upload right now. The percentage is of the cable or Wi-Fi speed to the router, not of your plan."
+ "Download e upload agora. A porcentagem é da velocidade do cabo ou do Wi-Fi até o roteador, não do seu plano.": "Download and upload right now. The percentage is of the cable or Wi-Fi speed to the router, not of your plan.",
+ "há {0} s": "{0} s ago",
+ "agora": "now",
+ "último minuto": "last minute",
+ "{0} °C": "{0} °C",
+ "Temperatura informada pela própria placa. Em jogos, até uns 85 °C é normal.": "Temperature reported by the card itself. Up to about 85 °C is normal while gaming.",
+ "Quem está usando": "Who is using it",
+ "CPU": "CPU",
+ "O que cada programa lê e grava, contando o que o Windows guarda na memória": "What each program reads and writes, including what Windows caches in memory",
+ "Nenhum programa usando agora.": "No program is using it right now."
 }
