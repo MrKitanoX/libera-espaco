@@ -76,5 +76,8 @@
  "Removido. Reinicie para concluir.": "Removed. Restart to finish.",
  "Para reinstalar um driver: abra a pasta dele, clique com o botão direito no arquivo .inf e escolha Instalar.\r\nOu, no Terminal como administrador: pnputil /add-driver \"caminho\\arquivo.inf\" /install": "To reinstall a driver: open its folder, right-click the .inf file and choose Install.\r\nOr, in Terminal as administrator: pnputil /add-driver \"path\\file.inf\" /install",
  "Driver devolvido ao Windows": "Driver returned to Windows",
- "O Windows recusou o driver (código {0}).": "Windows rejected the driver (code {0})."
+ "O Windows recusou o driver (código {0}).": "Windows rejected the driver (code {0}).",
+ "Driver": "Driver",
+ "driver": "driver",
+ "drivers": "drivers"
 }

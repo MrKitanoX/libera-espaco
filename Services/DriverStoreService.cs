@@ -252,7 +252,8 @@ public static class DriverStoreService
         if (code is not (0 or 3010 or 1641))
         {
             Log.Warn("Drivers: o Windows recusou remover " + p.PublishedName + " (código " + code + "): " + output);
-            DiscardCopy(session, folder);
+            // no tempo esgotado não dá para saber se o driver saiu: a cópia fica
+            if (code != -2) DiscardCopy(session, folder);
             return Fail(L.F("O Windows não removeu este driver (código {0}).", code));
         }
 

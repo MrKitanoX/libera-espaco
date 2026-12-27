@@ -206,6 +206,13 @@ public sealed class HomeViewModel : PageViewModel
                     Text = L.F("Restam {0} ({1:0}% livre). Veja o que mais ocupa espaço.", Format.Bytes(d.Free), 100 - d.UsedPercent)
                 });
 
+            foreach (var d in await DiskHealthService.GetAlertsAsync())
+                alerts.Add(new HomeAlert
+                {
+                    Level = "warn", Glyph = "\uE7BA", Target = "saude", ActionText = L.T("Ver disco"),
+                    Title = L.F("{0} precisa de atenção", d.Name), Text = d.Reason
+                });
+
             // o que dá para limpar com as categorias padrão (mesma análise da página Liberar espaço)
             var cats = await Task.Run(() => CleanupService.BuildCategories().Where(c => c.DefaultSelected && c.IsAvailable && !c.SizeUnknown).ToList());
             await CleanupService.AnalyzeAsync(cats, CancellationToken.None);
