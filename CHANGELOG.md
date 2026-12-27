@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.0 — 2026-12-27
+
+### Páginas novas
+- **Internet**: testa download, upload, ping e oscilação com servidores da Cloudflare, só quando você clica. Diz se a conexão serve para vídeo em 4K, chamadas e jogos, avisa quando o cabo ou o Wi-Fi limita a velocidade e guarda os últimos 50 testes no PC. O IP público não é guardado nem mostrado.
+- **Saúde dos discos**: estado, vida útil restante, temperatura, tempo ligado e total gravado de cada NVMe, SSD e HD, quando o disco informa. Avisa com o motivo em linguagem simples e orienta o backup. Inclui um teste de velocidade de leitura e gravação que não usa o cache do Windows.
+- **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.
+- **Drivers antigos**: encontra versões substituídas que nenhum dispositivo usa, nem os desconectados. Cada driver é copiado e conferido antes de sair e pode ser devolvido em Backups.
+- **Reparo do Windows**: ferramentas oficiais com um clique (DISM e SFC, chkdsk, otimização de unidades, DNS, rede, ícones, Explorador, impressão, Microsoft Store), com andamento ao vivo e resultado em linguagem simples.
+
+### Interface
+- Visual renovado e mais limpo em todas as páginas, nos temas claro e escuro, com contraste melhor.
+- **Início** redesenhado: quanto dá para liberar agora em destaque e gráfico do espaço livre de cada unidade. Avisa quando o disco deve encher, só quando a tendência é firme.
+- Menu lateral reorganizado, que pode ser recolhido para só ícones.
+- **Busca rápida** com Ctrl+K, F5 para atualizar a página e Ctrl+, para as Configurações.
+- O app lembra tamanho e posição da janela. Abrir de novo traz a janela já aberta para a frente.
+
+@@VISUAL@@
+### Correções
+- Fechar o app durante uma operação em andamento agora pede confirmação.
+- Texto escuro nos botões coloridos do tema claro.
+- O Início mostrava números antigos ao voltar de uma limpeza e travava esperando discos lentos.
+- Reiniciar o Explorador pelo app não o deixa mais aberto como administrador.
+
 ## 1.4.0 — 2026-12-23
 
 ### Correções importantes

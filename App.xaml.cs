@@ -15,6 +15,9 @@ public partial class App : Application
     public static string? StartPage { get; private set; }
     /// <summary>--no-update-check: não consulta o GitHub ao abrir (testes).</summary>
     public static bool SkipUpdateCheck { get; private set; }
+    /// <summary>App aberto pelo usuário. Falso nos modos sem interface e nos testes, que não gravam estado da janela nem perguntam nada.</summary>
+    public static bool IsInteractive { get; private set; }
+    private static bool _closeApproved;
 
     private static string? ArgValue(string[] args, string name)
     {
@@ -71,6 +74,17 @@ public partial class App : Application
         }
 
         // ---------------- interface
+        if (!SingleInstance.TryAcquire())
+        {
+            var page = ArgValue(args, "--page") ?? (HasArg(args, "--cleanup") ? "limpeza" : null);
+            var pages = new ViewModels.Navigation().All.Select(p => p.Key).ToList();
+            SingleInstance.SignalExisting(page is null ? -1 : pages.IndexOf(page.ToLowerInvariant()));
+            Shutdown(0);
+            return;
+        }
+        IsInteractive = true;
+        // fim da sessão do Windows ou instalador pedindo para fechar: sem perguntas
+        SessionEnding += (_, _) => _closeApproved = true;
         Log.Info("LiberaEspaço iniciado.");
         AutoScanTarget = ArgValue(args, "--scan-ui");
         AutoSelectTarget = ArgValue(args, "--select");
@@ -83,17 +97,42 @@ public partial class App : Application
         window.Show();
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SingleInstance.Release();
+        base.OnExit(e);
+    }
+
+    /// <summary>Se alguma página está no meio de uma operação, pergunta antes de fechar. True: pode fechar.</summary>
+    public static bool ConfirmClose()
+    {
+        if (!IsInteractive || _closeApproved) return true;
+        if (Current?.MainWindow is not { DataContext: ViewModels.ShellViewModel shell } window) return true;
+        var work = shell.UnfinishedWork;
+        if (work.Count == 0) return true;
+        _closeApproved = ConfirmDialog.Show(window, L.T("Fechar o LiberaEspaço?"),
+            string.Join("\n", work) + "\n\n" + L.T("Se fechar agora, isso pode ficar pela metade."),
+            L.T("Fechar mesmo assim"), danger: true, cancelText: L.T("Continuar aberto"));
+        return _closeApproved;
+    }
+
     /// <summary>Fecha e abre de novo (tema e idioma só mudam ao reiniciar). Um processo elevado abre o novo já elevado.</summary>
     public static void Restart()
     {
         try
         {
             var exe = Environment.ProcessPath;
-            if (exe is null) return;
+            if (exe is null || !ConfirmClose()) return;
+            SingleInstance.Release(); // o novo processo abre antes de este terminar
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory });
             Current.Shutdown();
         }
-        catch (Exception ex) { Log.Error("Falha ao reiniciar", ex); }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao reiniciar", ex);
+            _closeApproved = false;
+            SingleInstance.TryAcquire();
+        }
     }
 
     private async Task RunHeadless(Func<Task<string>> work, string outFile)
@@ -147,12 +186,19 @@ public partial class App : Application
         return sb.ToString();
     }
 
+    private bool _showingError;
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log.Error("Erro não tratado na interface", e.Exception);
-        MessageBox.Show(
-            "Ocorreu um erro inesperado:\n\n" + e.Exception.Message + "\n\nO detalhe foi gravado no log em:\n" + Log.LogDirectory,
-            L.T("LiberaEspaço"), MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
+        if (!IsInteractive || _showingError) return; // um erro repetido (de desenho, por exemplo) não empilha avisos
+        _showingError = true;
+        try
+        {
+            MessageBox.Show(L.F("Ocorreu um erro inesperado:\n\n{0}\n\nO detalhe foi gravado no log em:\n{1}", e.Exception.Message, Log.LogDirectory),
+                "LiberaEspaço", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { _showingError = false; }
     }
 }

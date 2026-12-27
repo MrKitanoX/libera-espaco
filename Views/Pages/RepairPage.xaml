@@ -2,7 +2,140 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco">
+    <UserControl.Resources>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="150"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="MainToolButton" TargetType="Button" BasedOn="{StaticResource AccentButton}">
+            <Setter Property="MinWidth" Value="150"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- como o ReadOnlyBox, mas com texto no topo e barra de rolagem -->
+        <Style x:Key="OutputBox" TargetType="TextBox" BasedOn="{StaticResource ReadOnlyBox}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="10,7,4,7">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid Margin="24,10,24,16">
-        <TextBlock Text="{l:T 'Reparo do Windows'}" Style="{StaticResource PageTitle}"/>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="{l:T 'Reparo do Windows'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{l:T 'Ferramentas do próprio Windows, uma de cada vez.'}" Style="{StaticResource PageSubtitle}"/>
+            <TextBlock Text="{l:T 'Abra o LiberaEspaço como administrador para usar todas.'}" Foreground="{StaticResource WarnBrush}" FontSize="12.5" Margin="0,6,0,0"
+                       Visibility="{Binding NeedsAdmin, Converter={StaticResource BoolToVis}}"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,-12,0" Padding="0,0,3,0">
+            <ItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}"/>
+                            <Border Style="{StaticResource Card}" Padding="18,4">
+                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False" AlternationCount="100">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border x:Name="Row" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,13">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="38"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="18" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                                        <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" FontSize="12.5" Margin="0,2,0,0" ToolTip="{Binding Description}"/>
+                                                        <TextBlock Text="{Binding Details}" Style="{StaticResource Dim}" FontSize="11.5" Opacity="0.8" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding Drives}" SelectedItem="{Binding Drive}" Width="74" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                              AutomationProperties.Name="{l:T 'Unidade'}" Visibility="{Binding Tool.PerDrive, Converter={StaticResource BoolToVis}}"/>
+                                                    <Button x:Name="RunButton" Grid.Column="3" Style="{StaticResource ToolButton}" Content="{Binding ActionText}" AutomationProperties.Name="{Binding AccessibleName}"
+                                                            Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                                </Grid>
+                                            </Border>
+                                            <DataTemplate.Triggers>
+                                                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                                                    <Setter TargetName="Row" Property="BorderThickness" Value="0"/>
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsMain}" Value="True">
+                                                    <Setter TargetName="RunButton" Property="Style" Value="{StaticResource MainToolButton}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- execução atual ou última -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="18,14" Margin="0,12,0,0" Visibility="{Binding HasRun, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="38"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Ellipse Style="{StaticResource Spinner}" Width="20" Height="20" StrokeThickness="2.5" HorizontalAlignment="Left" VerticalAlignment="Top"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock FontSize="19" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                <Setter Property="Text" Value="&#xE711;"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding State}" Value="Running"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Ok"><Setter Property="Text" Value="&#xE930;"/><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Warning"><Setter Property="Text" Value="&#xE7BA;"/><Setter Property="Foreground" Value="{StaticResource WarnBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="Failed"><Setter Property="Text" Value="&#xEA39;"/><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5"/>
+                            <TextBlock Text="{Binding ElapsedText}" Style="{StaticResource Dim}" FontSize="12" Margin="10,1,0,0"/>
+                            <Border Style="{StaticResource Badge}" Background="{StaticResource WarnSoftBrush}" Margin="10,0,0,0" Visibility="{Binding NeedsRestart, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{l:T 'reinicie o PC'}" Style="{StaticResource BadgeText}" Foreground="{StaticResource WarnBrush}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Message}" Style="{StaticResource Dim}" FontSize="12.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,3,0,0"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Content="{l:T 'Abrir relatório'}" Command="{Binding OpenReportCommand}" Margin="0,0,6,0" Visibility="{Binding ReportFile, Converter={StaticResource EmptyToVis}}"/>
+                        <ToggleButton Style="{StaticResource ChipToggle}" Content="{l:T 'Detalhes'}" IsChecked="{Binding ShowOutput}" Margin="0,0,6,0"/>
+                        <Button Style="{StaticResource GhostButton}" Content="{l:T 'Abrir log'}" Command="{Binding OpenLogCommand}" Visibility="{Binding LogFile, Converter={StaticResource EmptyToVis}}"/>
+                        <Button Content="{Binding StopText}" Command="{Binding StopCommand}" Visibility="{Binding StopText, Converter={StaticResource EmptyToVis}}"/>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE711;" Command="{Binding ClosePanelCommand}" ToolTip="{l:T 'Fechar'}" AutomationProperties.Name="{l:T 'Fechar'}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+                    </StackPanel>
+                </Grid>
+                <ProgressBar Margin="0,12,0,0" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                <TextBox Text="{Binding Output, Mode=OneWay}" Style="{StaticResource OutputBox}" VerticalScrollBarVisibility="Auto" Height="170" Margin="0,12,0,0"
+                         TextChanged="Output_TextChanged" AutomationProperties.Name="{l:T 'Saída da ferramenta'}" Visibility="{Binding ShowOutput, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

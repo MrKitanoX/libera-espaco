@@ -39,6 +39,8 @@ public static class ThemeService
         IsLight = Resolve(setting);
         var merged = Application.Current.Resources.MergedDictionaries;
         merged.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Palette." + (IsLight ? "Light" : "Dark") + ".xaml") });
+        // as transições ficam instantâneas se os efeitos de animação estão desligados no Windows
+        merged.Add(new ResourceDictionary { ["FastDuration"] = new Duration(TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 110 : 0)) });
         merged.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Styles.xaml") });
         Log.Info("Tema " + (IsLight ? "claro" : "escuro") + " aplicado.");
     }
