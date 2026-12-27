@@ -43,6 +43,7 @@ public static class RenderDiagnostics
             if (args[5].StartsWith("analisar:", StringComparison.Ordinal))
             {
                 var folder = args[5]["analisar:".Length..];
+                if (shell.Pages[page] is ViewModels.PhotosViewModel photos) { photos.Folders.Clear(); photos.Folders.Add(folder); photos.ScanCommand.Execute(null); }
                 if (shell.Pages[page] is ViewModels.DiskViewModel disk) _ = disk.ScanAsync(folder);
                 if (shell.Pages[page] is ViewModels.DuplicatesViewModel dupes) { dupes.Folders.Clear(); dupes.Folders.Add(folder); dupes.ScanCommand.Execute(null); }
             }

@@ -50,6 +50,7 @@ public sealed class AppSettings
     public ScheduleSettings Schedule { get; set; } = new();
     public List<DisabledService> DisabledServices { get; set; } = [];
     public List<string> DuplicateFolders { get; set; } = [];
+    public List<string> PhotoFolders { get; set; } = [];
 
     /// <summary>system, dark ou light.</summary>
     public string Theme { get; set; } = "system";

@@ -1,0 +1,143 @@
+<UserControl x:Class="LiberaEspaco.Views.Pages.PhotosPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
+             xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="FilePages.xaml"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,10,24,14">
+            <TextBlock Text="{l:T 'Fotos parecidas'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource PageSubtitle}"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="24,0,24,4">
+            <!-- pastas -->
+            <ItemsControl ItemsSource="{Binding Folders}">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource LinkButton}" Content="{l:T '+ Adicionar pasta'}" Command="{Binding AddFolderCommand}"/>
+                            <ItemsPresenter/>
+                        </DockPanel>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource Surface3Brush}" CornerRadius="8" Padding="10,0,2,0" Margin="0,0,6,8" ToolTip="{Binding}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Converter={StaticResource PathLeaf}}" FontSize="12.5" VerticalAlignment="Center" MaxWidth="180"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="9" MinWidth="26" Padding="6,4" ToolTip="{l:T 'Remover da lista'}" AutomationProperties.Name="{l:T 'Remover da lista'}"
+                                        Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" AutomationProperties.Name="{l:T 'Procurar'}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
+                        <TextBlock Text="{l:T 'Procurar'}" Foreground="White"/>
+                    </StackPanel>
+                </Button>
+                <ComboBox Width="170" HorizontalAlignment="Left" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" DisplayMemberPath="Value"
+                          ToolTip="{l:T 'Quase iguais: a mesma foto em outro tamanho ou qualidade. Parecidas: inclui fotos tiradas em sequência.'}"/>
+            </DockPanel>
+        </StackPanel>
+
+        <Border Grid.Row="2" Margin="24,0" Style="{StaticResource Card}">
+            <Grid>
+                <DockPanel Visibility="{Binding HasGroups, Converter={StaticResource BoolToVis}}">
+                    <DockPanel DockPanel.Dock="Top" Margin="10,8,10,0" LastChildFill="False">
+                        <c:SortBox DataContext="{Binding Sort}" DockPanel.Dock="Right"/>
+                        <Button Style="{StaticResource LinkButton}" Content="{l:T 'Marcar todas menos a melhor'}" Command="{Binding SelectWorseCommand}" VerticalAlignment="Center"
+                                ToolTip="{l:T 'Melhor é a de maior resolução. Confira antes de remover: em fotos de sequência, a mais bonita pode ser outra.'}"/>
+                        <Button Style="{StaticResource LinkButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListBox Style="{StaticResource CheckList}" ItemsSource="{Binding Groups}" VirtualizingPanel.ScrollUnit="Pixel" Focusable="False">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Focusable" Value="False"/>
+                                <Setter Property="Template">
+                                    <Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="12,12,12,6">
+                                    <DockPanel Margin="4,0,4,6">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource Dim}" FontSize="12"/>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Warning}" Foreground="{StaticResource WarnBrush}" FontSize="12" Margin="4,0,4,4" Visibility="{Binding Warning, Converter={StaticResource EmptyToVis}}"/>
+                                    <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border x:Name="Tile" Style="{StaticResource InsetCard}" Width="186" Margin="4" Padding="8" BorderThickness="1.5" BorderBrush="Transparent">
+                                                    <StackPanel>
+                                                        <Grid Height="116" Background="Transparent" ToolTip="{Binding Hint}">
+                                                            <Image Source="{Binding Thumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                            <Border Style="{StaticResource Badge}" Background="{StaticResource OkSoftBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="{Binding IsBest, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="{l:T 'maior resolução'}" FontSize="11" Foreground="{StaticResource OkBrush}"/>
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Name}" FontSize="12.5" Margin="0,8,0,0" ToolTip="{Binding Hint}"/>
+                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource StatCaption}" TextWrapping="NoWrap"/>
+                                                        <DockPanel Margin="0,6,0,0">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="{l:T 'Abrir a foto'}" AutomationProperties.Name="{l:T 'Abrir a foto'}"
+                                                                        Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                                                <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="{l:T 'Mostrar no Explorer'}" AutomationProperties.Name="{l:T 'Mostrar no Explorer'}"
+                                                                        Command="{Binding DataContext.ShowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                                            </StackPanel>
+                                                            <CheckBox Content="{l:T 'Remover'}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding HasGroups, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                    <TextBlock Text="&#xEB9F;" Style="{StaticResource EmptyIcon}"/>
+                    <TextBlock Text="{Binding EmptyTitle}" Style="{StaticResource EmptyTitle}"/>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource EmptyText}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="24,12,24,16" Visibility="{Binding HasGroups, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,240,0"/>
+            <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" AutomationProperties.Name="{l:T 'Mover para a Lixeira'}" HorizontalAlignment="Right" MinHeight="38" Padding="18,7">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
+                    <TextBlock Text="{l:T 'Mover para a Lixeira'}" Foreground="White"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <c:BusyOverlay Grid.RowSpan="4"/>
+    </Grid>
+</UserControl>

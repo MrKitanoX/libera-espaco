@@ -491,6 +491,7 @@ public sealed class ShellViewModel : ObservableObject
             ["disco"] = Disk,
             ["grandes"] = LargeFiles,
             ["duplicados"] = Duplicates,
+            ["fotos"] = Photos,
             ["mover"] = Move,
             ["atualizacoes"] = Updates,
             ["contexto"] = Extras,
@@ -522,6 +523,7 @@ public sealed class ShellViewModel : ObservableObject
     public DiskViewModel Disk { get; } = new();
     public LargeFilesViewModel LargeFiles { get; } = new();
     public DuplicatesViewModel Duplicates { get; } = new();
+    public PhotosViewModel Photos { get; } = new();
     public MoveViewModel Move { get; } = new();
     public UpdatesViewModel Updates { get; } = new();
     public ExtrasViewModel Extras { get; } = new();

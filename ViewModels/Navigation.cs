@@ -41,6 +41,7 @@ public sealed class Navigation
             new("disco", "Analisador de disco", "\uEB05", "espaco pastas treemap analyzer"),
             new("grandes", "Arquivos grandes", "\uE8B7", "large files"),
             new("duplicados", "Duplicados", "\uE8C8", "duplicates repetidos"),
+            new("fotos", "Fotos parecidas", "\uEB9F", "photos similar images imagens repetidas"),
             new("mover", "Mover de disco", "\uE8DE", "move transferir jogos games steam outro disco drive pasta folder"),
         ]),
         new(L.T("Computador"),
