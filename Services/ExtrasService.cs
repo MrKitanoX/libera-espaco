@@ -231,10 +231,13 @@ public static class ContextMenuService
 
     public static void RestartExplorer()
     {
-        foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); p.WaitForExit(5000); } catch { } finally { p.Dispose(); } }
-        Thread.Sleep(800);
-        if (Process.GetProcessesByName("explorer").Length == 0)
-            Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = true });
+        // reabre sem herdar os privilégios de administrador do LiberaEspaço
+        try
+        {
+            var result = Native.ShellProcess.Restart(null);
+            if (result != Native.ShellRestartResult.Ok) Log.Warn("Reiniciar o Explorador: " + result);
+        }
+        catch (Exception ex) { Log.Error("Falha ao reiniciar o Explorador", ex); }
     }
 }
 

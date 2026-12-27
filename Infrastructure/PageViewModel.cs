@@ -23,7 +23,22 @@ public abstract class PageViewModel : ObservableObject
     public RelayCommand CancelCommand { get; }
 
     private bool _isBusy;
-    public bool IsBusy { get => _isBusy; protected set { if (Set(ref _isBusy, value)) RelayCommand.Refresh(); } }
+    public bool IsBusy
+    {
+        get => _isBusy;
+        protected set
+        {
+            if (!Set(ref _isBusy, value)) return;
+            _workIsReadOnly = Loading.Value;
+            RelayCommand.Refresh();
+        }
+    }
+
+    /// <summary>Ligado durante o carregamento da página: ele só lê, então pode ser interrompido sem aviso.</summary>
+    private static readonly AsyncLocal<bool> Loading = new();
+    private bool _workIsReadOnly;
+    /// <summary>Há um trabalho em andamento que pode ficar pela metade: fechar o app pergunta antes.</summary>
+    public bool WarnBeforeClosing => IsBusy && !_workIsReadOnly;
 
     private string _busyText = "";
     public string BusyText { get => _busyText; protected set => Set(ref _busyText, value); }
@@ -43,7 +58,7 @@ public abstract class PageViewModel : ObservableObject
     {
         if (_loadedOnce) return;
         _loadedOnce = true;
-        _ = SafeAsync(OnFirstShowAsync);
+        _ = SafeAsync(async () => { Loading.Value = true; await OnFirstShowAsync(); });
     }
 
     protected virtual Task OnFirstShowAsync() => Task.CompletedTask;
@@ -58,12 +73,13 @@ public abstract class PageViewModel : ObservableObject
         if (d is null || d.CheckAccess()) a(); else d.BeginInvoke(a);
     }
 
-    /// <summary>Executa um trabalho longo com indicador de ocupado e cancelamento.</summary>
-    protected async Task RunBusyAsync(string text, Func<CancellationToken, Task> work)
+    /// <summary>Executa um trabalho longo com indicador de ocupado e cancelamento. readOnly: só consulta, pode ser interrompido ao fechar o app.</summary>
+    protected async Task RunBusyAsync(string text, Func<CancellationToken, Task> work, bool readOnly = false)
     {
         if (IsBusy) return;
         _cts = new CancellationTokenSource();
         IsBusy = true;
+        if (readOnly) _workIsReadOnly = true;
         BusyText = text;
         Progress = -1;
         try { await work(_cts.Token); }
@@ -85,7 +101,7 @@ public abstract class PageViewModel : ObservableObject
     protected static async Task SafeAsync(Func<Task> work)
     {
         try { await work(); }
-        catch (Exception ex) { Log.Error("Falha ao carregar página", ex); Status("Erro: " + ex.Message); }
+        catch (Exception ex) { Log.Error("Falha ao carregar página", ex); Status(L.T("Erro: ") + ex.Message); }
     }
 
     protected IProgress<string> TextProgress() => new Progress<string>(s => BusyText = s);

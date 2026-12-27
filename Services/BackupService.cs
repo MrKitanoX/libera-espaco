@@ -90,7 +90,7 @@ public sealed class BackupItemVm : ObservableObject
     /// <summary>Aviso exibido ao lado (ex.: a pasta do programa não existe mais).</summary>
     public string Hint { get; init; } = "";
 
-    public bool CanRestore => Entry.Kind is BackupKinds.Registry or BackupKinds.Service or BackupKinds.Task or BackupKinds.Recycled;
+    public bool CanRestore => Entry.Kind is BackupKinds.Registry or BackupKinds.Service or BackupKinds.Task or BackupKinds.Recycled or DriverStoreService.BackupKind;
 
     public string KindText => Entry.Kind switch
     {
@@ -99,6 +99,7 @@ public sealed class BackupItemVm : ObservableObject
         BackupKinds.Task => L.T("Tarefa agendada"),
         BackupKinds.Recycled => L.T("Na Lixeira"),
         BackupKinds.Deleted => L.T("Apagado (sem backup)"),
+        DriverStoreService.BackupKind => L.T("Driver"),
         _ => Entry.Kind
     };
 
@@ -129,6 +130,7 @@ public sealed class BackupSessionVm : ObservableObject
             P(BackupKinds.Task, "tarefa", "tarefas");
             P(BackupKinds.Recycled, "item na Lixeira", "itens na Lixeira");
             P(BackupKinds.Deleted, "item apagado", "itens apagados");
+            P(DriverStoreService.BackupKind, "driver", "drivers");
             return parts.Count == 0 ? L.T("vazio") : string.Join(" • ", parts);
         }
     }
@@ -255,6 +257,8 @@ public static class BackupService
                 }
                 case BackupKinds.Recycled:
                     return UndeleteFromRecycleBin(e.Target);
+                case DriverStoreService.BackupKind:
+                    return DriverStoreService.Restore(item.FullFile);
                 default:
                     return (false, L.T("este item não tem backup"));
             }

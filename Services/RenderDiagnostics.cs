@@ -7,7 +7,7 @@ using LiberaEspaco.Views;
 namespace LiberaEspaco.Services;
 
 /// <summary>
-/// --diag render &lt;página&gt; &lt;arquivo.png&gt; [segundos] [largura] [altura]: desenha a janela numa página e salva em PNG,
+/// --diag render &lt;página&gt; &lt;arquivo.png&gt; [segundos] [largura] [altura] [busca|recolhido]: desenha a janela numa página e salva em PNG,
 /// sem mostrar nada na tela (a janela fica fora da área visível e não recebe foco). Usado para conferir a interface.
 /// </summary>
 public static class RenderDiagnostics
@@ -27,6 +27,11 @@ public static class RenderDiagnostics
         var shell = (ViewModels.ShellViewModel)window.DataContext;
         if (!shell.Pages.ContainsKey(page)) { sb.AppendLine("página desconhecida: " + page); window.Close(); return; }
         shell.CurrentKey = page;
+        if (args.Length > 5)
+        {
+            if (args[5].StartsWith("busca", StringComparison.Ordinal)) { shell.Search.Show(); shell.Search.Query = args[5][5..].TrimStart(':'); }
+            if (args[5] == "recolhido") shell.IsNavCollapsed = true;
+        }
         await Task.Delay(TimeSpan.FromSeconds(seconds));
         window.UpdateLayout();
         const double scale = 1.25;
