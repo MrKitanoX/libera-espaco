@@ -85,7 +85,7 @@ public sealed class InternetViewModel : PageViewModel
                 if (ex.RetryAfter is { } wait) _blockedUntil = DateTime.Now + wait;
                 ShowConnection(await Task.Run(ConnectionInfoService.GetCurrent));
             }
-        });
+        }, readOnly: true);
         // IsBusy já é falso: um aviso de andamento atrasado não mexe mais na tela
         ShowResult(_last);
     }

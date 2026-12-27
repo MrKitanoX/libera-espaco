@@ -71,7 +71,7 @@ public sealed class DiskHealthViewModel : PageViewModel
         Notice = DiskHealthService.IsElevated || IsEmpty ? "" : L.T("Abra o LiberaEspaço como administrador para ler todos os dados.");
         var alerts = _disks.Count(d => d.State is DiskState.Attention or DiskState.Critical);
         Status(alerts == 0 ? L.P(_disks.Count, "{0} disco lido.", "{0} discos lidos.") : L.P(alerts, "{0} disco precisa de atenção.", "{0} discos precisam de atenção."));
-    });
+    }, readOnly: true);
 
     private void Copy()
     {
