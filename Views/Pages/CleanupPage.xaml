@@ -43,7 +43,7 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Ellipse Style="{StaticResource Spinner}" Width="14" Height="14" StrokeThickness="2.5" Margin="0,0,4,0" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource LinkButton}" Content="{l:T 'Parar'}" Command="{Binding StopScanCommand}" ToolTip="{l:T 'Para a análise. O que já foi medido continua na lista'}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
-                        <Button Style="{StaticResource LinkButton}" Content="{l:T 'Analisar de novo'}" Command="{Binding RescanCommand}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+                        <Button Style="{StaticResource LinkButton}" Content="{l:T 'Analisar de novo'}" Command="{Binding RefreshCommand}" ToolTip="{l:T 'Atalho: F5'}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
                     </StackPanel>
                 </Grid>
                 <ListBox Grid.Row="1" Style="{StaticResource CheckList}" ItemsSource="{Binding CategoriesView}">

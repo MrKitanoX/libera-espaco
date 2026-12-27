@@ -17,7 +17,7 @@ public sealed class CleanupViewModel : PageViewModel
         CategoriesView = CollectionViewSource.GetDefaultView(Categories);
         CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CleanupCategory.Group)));
 
-        RescanCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
+        RefreshCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
         StopScanCommand = new RelayCommand(() => _analyzeCts?.Cancel(), () => IsScanning);
         CleanCommand = new RelayCommand(() => _ = CleanSelectedAsync(), () => !IsBusy && !IsScanning && Categories.Any(c => c.IsSelected && c.IsAvailable));
         SelectDefaultCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.DefaultSelected && c.IsAvailable; });
@@ -54,7 +54,7 @@ public sealed class CleanupViewModel : PageViewModel
     public ObservableCollection<CleanupCategory> Categories { get; } = [];
     public ICollectionView CategoriesView { get; }
 
-    public RelayCommand RescanCommand { get; }
+    public RelayCommand RefreshCommand { get; }
     public RelayCommand StopScanCommand { get; }
     public RelayCommand CleanCommand { get; }
     public RelayCommand SelectDefaultCommand { get; }

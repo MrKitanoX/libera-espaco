@@ -112,5 +112,6 @@
  "Encontre arquivos repetidos": "Find repeated files",
  "Escolha as pastas acima e clique em Procurar. O conteúdo é comparado, não só o nome.": "Choose the folders above and click Search. The content is compared, not just the name.",
  "Nenhum duplicado": "No duplicates",
- "Para procurar mais, adicione pastas ou diminua o tamanho mínimo.": "To search more, add folders or lower the minimum size."
+ "Para procurar mais, adicione pastas ou diminua o tamanho mínimo.": "To search more, add folders or lower the minimum size.",
+ "Atalho: F5": "Shortcut: F5"
 }

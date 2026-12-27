@@ -89,6 +89,7 @@ public sealed class DiskViewModel : PageViewModel
     public DiskViewModel()
     {
         ScanCommand = new RelayCommand(() => _ = ScanAsync(SelectedDrive?.Root ?? @"C:\"), () => !IsBusy && SelectedDrive is not null);
+        RefreshCommand = new RelayCommand(() => _ = ScanAsync(Root!.FullPath), () => !IsBusy && HasData);
         ChooseFolderCommand = new RelayCommand(ChooseFolder, () => !IsBusy);
         OpenNodeCommand = new RelayCommand(p => { if (p is DiskNode n && n.CanOpen) Current = n; });
         UpCommand = new RelayCommand(() => { if (Current?.Parent is { } p) Current = p; }, () => Current?.Parent is not null);
@@ -103,6 +104,7 @@ public sealed class DiskViewModel : PageViewModel
     public DriveChoice? SelectedDrive { get => _selectedDrive; set { if (Set(ref _selectedDrive, value)) RelayCommand.Refresh(); } }
 
     public RelayCommand ScanCommand { get; }
+    public RelayCommand RefreshCommand { get; }
     public RelayCommand ChooseFolderCommand { get; }
     public RelayCommand OpenNodeCommand { get; }
     public RelayCommand UpCommand { get; }
@@ -190,7 +192,7 @@ public sealed class DiskViewModel : PageViewModel
             ScanInfo = L.F("{0} em {1} arquivos, analisados em {2} s.", root.SizeText, root.FileCount.ToString("N0"), sw.Elapsed.TotalSeconds.ToString("0.0")) +
                        (MainViewModel.IsElevated ? "" : L.T(" Sem administrador, parte do sistema fica de fora."));
             Status(L.T("Análise de disco concluída: ") + root.SizeText + ".");
-        });
+        }, readOnly: true);
     }
 
     private async Task DeleteAsync(DiskNode? node)
@@ -296,6 +298,7 @@ public sealed class LargeFilesViewModel : PageViewModel
     public ICollectionView ResultsView { get; }
 
     public RelayCommand ScanCommand { get; }
+    public RelayCommand RefreshCommand => ScanCommand;
     public RelayCommand ChooseFolderCommand { get; }
     public RelayCommand SelectAllCommand { get; }
     public RelayCommand SelectNoneCommand { get; }
@@ -338,7 +341,7 @@ public sealed class LargeFilesViewModel : PageViewModel
                 : hits.Count + (hits.Count == 1 ? L.T(" arquivo • ") : L.T(" arquivos • ")) + Format.Bytes(hits.Sum(h => h.Size)) + L.T(" em ") + Folder.Value;
             UpdateSelection();
             Status(L.T("Arquivos grandes: ") + Summary);
-        });
+        }, readOnly: true);
     }
 
     private async Task DeleteSelectedAsync()
@@ -453,6 +456,7 @@ public sealed class DuplicatesViewModel : PageViewModel
     public RelayCommand AddFolderCommand { get; }
     public RelayCommand RemoveFolderCommand { get; }
     public RelayCommand ScanCommand { get; }
+    public RelayCommand RefreshCommand => ScanCommand;
     public RelayCommand ApplyRuleCommand { get; }
     public RelayCommand SelectNoneCommand { get; }
     public RelayCommand DeleteCommand { get; }
@@ -499,7 +503,7 @@ public sealed class DuplicatesViewModel : PageViewModel
             UpdateSummary();
             UpdateSelection();
             Status(L.T("Duplicados: ") + Summary);
-        });
+        }, readOnly: true);
     }
 
     private async Task DeleteSelectedAsync()

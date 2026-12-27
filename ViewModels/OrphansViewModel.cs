@@ -59,6 +59,7 @@ public sealed class OrphansViewModel : PageViewModel
     public bool Shortcuts { get => _shortcuts; set { if (Set(ref _shortcuts, value)) RelayCommand.Refresh(); } }
 
     public RelayCommand ScanCommand { get; }
+    public RelayCommand RefreshCommand => ScanCommand;
     public RelayCommand SelectRecommendedCommand { get; }
     public RelayCommand SelectAllCommand { get; }
     public RelayCommand SelectNoneCommand { get; }
@@ -104,7 +105,7 @@ public sealed class OrphansViewModel : PageViewModel
                 : items.Count + (items.Count == 1 ? L.T(" sobra encontrada") : L.T(" sobras encontradas")) + (bytes > 0 ? " • " + Format.Bytes(bytes) : "") + L.T(". Confira antes de remover.");
             UpdateSelection();
             Status(L.T("Sobras antigas: ") + items.Count + L.T(" itens (") + Format.Bytes(bytes) + ").");
-        });
+        }, readOnly: true);
     }
 
     private async Task DeleteAsync()
