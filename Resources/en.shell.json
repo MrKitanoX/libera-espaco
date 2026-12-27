@@ -36,5 +36,12 @@
  "Mais permissões": "Most permissions",
  "Quantidade": "Items",
  "Espaço a liberar": "Space to free",
- "Cópias": "Copies"
+ "Cópias": "Copies",
+ "{0} s": "{0} s",
+ "{0} min {1} s": "{0} min {1} s",
+ "{0} liberados": "{0} freed",
+ "Nada para liberar": "Nothing to free",
+ "Livre no disco do Windows: {0} antes, {1} agora": "Free on the Windows drive: {0} before, {1} now",
+ "Quanto do disco do Windows está ocupado agora": "How full the Windows drive is now",
+ "Voltar à lista": "Back to the list"
 }

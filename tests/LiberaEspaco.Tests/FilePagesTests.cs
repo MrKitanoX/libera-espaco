@@ -43,6 +43,31 @@ public class CleanupSafetyTests
     }
 
     [Fact]
+    public async Task Pasta_temporaria_em_uso_fica_inteira()
+    {
+        using var tmp = new TestSetup.TempFolder();
+        var tool = tmp.Write(@"emuso\sdk\ferramenta.dll", "x");
+        var recent = tmp.Write(@"emuso\saida\hoje.txt", "x");
+        var abandoned = tmp.Write(@"velha\sub\resto.dll", "x");
+        var loose = tmp.Write("solto.tmp", "x");
+        foreach (var f in new[] { tool, abandoned, loose }) Age(f, 30);
+        File.SetCreationTimeUtc(recent, DateTime.UtcNow.AddHours(-3));
+        File.SetLastWriteTimeUtc(recent, DateTime.UtcNow.AddHours(-3));
+        foreach (var d in Directory.GetDirectories(tmp.Path, "*", SearchOption.AllDirectories)) Directory.SetCreationTimeUtc(d, DateTime.UtcNow.AddDays(-2));
+
+        var r = await CleanupService.CleanAsync([Category(new CleanTarget(tmp.Path, MinAgeHours: 1, KeepActiveHours: 24))], null, CancellationToken.None);
+
+        Assert.True(File.Exists(tool) && File.Exists(recent));
+        Assert.False(File.Exists(abandoned) || File.Exists(loose));
+        Assert.False(Directory.Exists(Path.Combine(tmp.Path, "velha")));
+        var item = Assert.Single(r.Items);
+        Assert.Equal(r.BytesFreed, item.Bytes);
+        var s = ViewModels.CleanupSummary.Build(r, TimeSpan.FromSeconds(2), (10, 100), (20, 100));
+        Assert.Equal(80, s.DrivePercent);
+        Assert.Equal(100, Assert.Single(s.Rows).Part);
+    }
+
+    [Fact]
     public void Arquivo_de_outra_categoria_nao_conta_duas_vezes()
     {
         using var tmp = new TestSetup.TempFolder();

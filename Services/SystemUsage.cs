@@ -102,6 +102,10 @@ public sealed class SystemUsage
         catch { return (name, null); }
     });
 
+    /// <summary>Executável de cada processo que este usuário consegue consultar.</summary>
+    public static List<string> RunningPaths()
+        => ReadProcesses().Select(p => p.Item1).Where(pid => pid > 4).Select(ProcessPath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     private static string? ProcessPath(int pid)
     {
         var h = SystemInfoNative.OpenProcess(SystemInfoNative.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);

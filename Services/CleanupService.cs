@@ -8,9 +8,10 @@ namespace LiberaEspaco.Services;
 
 /// <summary>
 /// Um alvo de limpeza: pasta cujo conteúdo é apagado (ou arquivos por padrão). Os arquivos cobertos por <paramref name="Except"/>
-/// ficam de fora: pertencem a outra categoria e não podem ser contados duas vezes.
+/// ficam de fora: pertencem a outra categoria e não podem ser contados duas vezes. <paramref name="KeepActiveHours"/>: cada subpasta em que
+/// algo mudou nesse prazo, ou de onde um programa está rodando, fica inteira.
 /// </summary>
-public sealed record CleanTarget(string Path, string Pattern = "*", bool Recursive = true, double MinAgeHours = 0, bool DeleteRoot = false, CleanTarget? Except = null);
+public sealed record CleanTarget(string Path, string Pattern = "*", bool Recursive = true, double MinAgeHours = 0, bool DeleteRoot = false, CleanTarget? Except = null, double KeepActiveHours = 0);
 
 public enum CleanupKind { Files, RecycleBin, WindowsUpdate, DeliveryOptimization, ComponentStore, RestorePoints, ElevatedFolders }
 
@@ -90,6 +91,9 @@ public sealed class CleanupCategory : ObservableObject, ICheckable
     public string SizeText => SizeLabel.Length > 0 && CountText.Length > 0 ? SizeLabel + " • " + CountText : SizeLabel + CountText;
 }
 
+/// <summary>Resultado de uma categoria.</summary>
+public sealed record CleanupItemResult(string Name, string Glyph, long Bytes, string Status, bool Failed);
+
 public sealed class CleanupResult
 {
     public long BytesFreed { get; set; }
@@ -97,6 +101,8 @@ public sealed class CleanupResult
     public int FilesSkipped { get; set; }
     /// <summary>Interrompida pelo usuário: os números são do que chegou a ser apagado.</summary>
     public bool Canceled { get; set; }
+    /// <summary>O que cada categoria rendeu, na ordem da limpeza.</summary>
+    public List<CleanupItemResult> Items { get; } = [];
 
     internal void Add(CleanupResult r)
     {
@@ -136,14 +142,14 @@ public static class CleanupService
             new()
             {
                 Id = "user-temp", Group = GroupTemp, Name = "Arquivos temporários do usuário", Glyph = "\uE8B7",
-                Description = "%TEMP%: sobras de instaladores, extrações e programas. Arquivos criados na última hora são preservados.",
-                Targets = [new CleanTarget(temp, MinAgeHours: 1, Except: oldLogs)]
+                Description = "%TEMP%: sobras de instaladores, extrações e programas. Pastas usadas nas últimas 24 horas ficam inteiras.",
+                Targets = [new CleanTarget(temp, MinAgeHours: 1, Except: oldLogs, KeepActiveHours: 24)]
             },
             new()
             {
                 Id = "win-temp", Group = GroupTemp, Name = "Arquivos temporários do Windows", Glyph = "\uE770", RequiresAdmin = true,
                 Description = @"C:\Windows\Temp: temporários do sistema e de serviços.",
-                Targets = [new CleanTarget(Path.Combine(WindowsDir, "Temp"), MinAgeHours: 1)]
+                Targets = [new CleanTarget(Path.Combine(WindowsDir, "Temp"), MinAgeHours: 1, KeepActiveHours: 24)]
             },
             new()
             {
@@ -629,12 +635,47 @@ public static class CleanupService
         catch { yield break; }
 
         var now = DateTime.UtcNow;
+        var active = ActiveFolders(t, now);
         foreach (var f in files)
         {
+            if (active.Count > 0 && TopFolder(t.Path, f.FullName) is { } top && active.Contains(top)) continue;
             if (ExclusionService.IsExcluded(f.FullName) || !IsOldEnough(f, t.MinAgeHours, now)) continue;
             if (t.Except is { } other && Covers(other, f, now)) continue;
             yield return f;
         }
+    }
+
+    /// <summary>
+    /// Subpastas do alvo que ficam inteiras. Olhar arquivo por arquivo não basta: um programa extraído ontem e em uso hoje
+    /// perderia as peças que não estão abertas neste instante.
+    /// </summary>
+    internal static HashSet<string> ActiveFolders(CleanTarget t, DateTime nowUtc)
+    {
+        var active = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (t.KeepActiveHours <= 0) return active;
+        foreach (var exe in SystemUsage.RunningPaths())
+            if (TopFolder(t.Path, exe) is { } running) active.Add(running);
+        try
+        {
+            var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var dir in new DirectoryInfo(t.Path).EnumerateDirectories("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                if (active.Contains(dir.Name)) continue;
+                try { if (dir.EnumerateFiles("*", all).Any(f => !IsOldEnough(f, t.KeepActiveHours, nowUtc))) active.Add(dir.Name); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { active.Add(dir.Name); } // na dúvida, fica
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return active;
+    }
+
+    /// <summary>Nome da subpasta direta de <paramref name="root"/> que contém o arquivo, ou null se ele está solto na raiz ou fora dela.</summary>
+    private static string? TopFolder(string root, string file)
+    {
+        var prefix = root.TrimEnd('\\') + "\\";
+        if (!file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        var end = file.IndexOf('\\', prefix.Length);
+        return end < 0 ? null : file[prefix.Length..end];
     }
 
     /// <summary>
@@ -708,6 +749,7 @@ public static class CleanupService
                 Log.Error("Limpeza '" + c.Name + "' falhou", ex);
             }
             total.Add(r);
+            total.Items.Add(new(c.Name, c.Glyph, r.BytesFreed, c.Status, c.Failed));
             c.SizeBytes = Math.Max(0, c.SizeBytes - r.BytesFreed);
             c.FileCount = Math.Max(0, c.FileCount - r.FilesDeleted);
             if (total.Canceled) break;
@@ -738,12 +780,12 @@ public static class CleanupService
                 }
                 catch { r.FilesSkipped++; }
             }
-            if (t.Recursive) RemoveEmptyDirectories(t.Path, t, isRoot: true);
+            if (t.Recursive) RemoveEmptyDirectories(t.Path, t, isRoot: true, ActiveFolders(t, DateTime.UtcNow));
         }
     }
 
     /// <summary>Apaga as pastas que ficaram vazias. Junções nunca são seguidas: só em pastas apagadas por inteiro o link (não o destino) é removido.</summary>
-    private static void RemoveEmptyDirectories(string dir, CleanTarget t, bool isRoot)
+    private static void RemoveEmptyDirectories(string dir, CleanTarget t, bool isRoot, HashSet<string>? keep = null)
     {
         try
         {
@@ -753,7 +795,8 @@ public static class CleanupService
                 if (t.DeleteRoot) Directory.Delete(dir, false);
                 return;
             }
-            foreach (var d in Directory.GetDirectories(dir)) RemoveEmptyDirectories(d, t, isRoot: false);
+            foreach (var d in Directory.GetDirectories(dir))
+                if (keep?.Contains(Path.GetFileName(d)) != true) RemoveEmptyDirectories(d, t, isRoot: false);
             if (t.DeleteRoot)
                 foreach (var f in Directory.GetFiles(dir)) if (IsLink(f) && !ExclusionService.IsExcluded(f)) File.Delete(f);
             if (isRoot && !t.DeleteRoot) return;

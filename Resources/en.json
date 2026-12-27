@@ -161,7 +161,7 @@
  "\" no menu do botão direito?": "\" in the right-click menu?",
  "\", outro programa que continua instalado": "\", another program that remains installed",
  "\"{0}\" não será mais sugerido.": "\"{0}\" will no longer be suggested.",
- "%TEMP%: sobras de instaladores, extrações e programas. Arquivos criados na última hora são preservados.": "%TEMP%: leftovers from installers, extractions, and programs. Files created in the last hour are preserved.",
+ "%TEMP%: sobras de instaladores, extrações e programas. Pastas usadas nas últimas 24 horas ficam inteiras.": "%TEMP%: leftovers from installers, extractions, and programs. Folders used in the last 24 hours are kept whole.",
  "(Padrão)": "(Default)",
  "(componente COM ": "(COM component ",
  "(nenhum comando de desinstalação registrado)": "(no uninstall command registered)",

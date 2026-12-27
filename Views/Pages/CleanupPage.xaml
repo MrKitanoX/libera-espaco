@@ -147,6 +147,51 @@
             </Button>
         </Grid>
 
+        <!-- Resumo da limpeza -->
+        <Border Grid.Row="2" Grid.RowSpan="2" Grid.ColumnSpan="2" Margin="24,0,24,16" Background="{StaticResource BgBrush}" Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource Card}" Padding="28,24">
+                <DockPanel DataContext="{Binding Result}">
+                    <DockPanel DockPanel.Dock="Top">
+                        <c:RingGauge DockPanel.Dock="Right" Style="{StaticResource Ring}" Width="92" Height="92" Thickness="7" Margin="24,0,0,0" Value="{Binding DrivePercent, Mode=OneWay}" Text="{Binding DriveUsedText, Mode=OneWay}"
+                                     ToolTip="{l:T 'Quanto do disco do Windows está ocupado agora'}" AutomationProperties.Name="{l:T 'Quanto do disco do Windows está ocupado agora'}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Dim}" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding DriveText}" Style="{StaticResource Dim}" Margin="0,2,0,0" Visibility="{Binding DriveText, Converter={StaticResource EmptyToVis}}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Button DockPanel.Dock="Bottom" Style="{StaticResource AccentButton}" HorizontalAlignment="Right" MinWidth="130" MinHeight="38" Margin="0,16,0,0"
+                            Command="{Binding DataContext.CloseResultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <TextBlock Text="{l:T 'Voltar à lista'}" Foreground="White"/>
+                    </Button>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Failures}" Foreground="{StaticResource DangerBrush}" FontSize="12.5" TextWrapping="Wrap" TextTrimming="None" Margin="0,12,0,0" Visibility="{Binding Failures, Converter={StaticResource EmptyToVis}}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,20,-8,0" Focusable="False">
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,8" Background="Transparent" ToolTip="{Binding ToolTip}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="32"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.RowSpan="2" Text="{Binding Glyph}" Style="{StaticResource Icon}" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                        <ProgressBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Height="4" Margin="0,6,0,0" Maximum="100" Value="{Binding Part, Mode=OneWay}" AutomationProperties.Name="{Binding Name}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
+
         <c:BusyOverlay Grid.RowSpan="4" Grid.ColumnSpan="2"/>
     </Grid>
 </UserControl>

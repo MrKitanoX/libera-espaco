@@ -32,6 +32,12 @@ public static class RenderDiagnostics
             if (args[5].StartsWith("busca", StringComparison.Ordinal)) { shell.Search.Show(); shell.Search.Query = args[5][5..].TrimStart(':'); }
             if (args[5] == "recolhido") shell.IsNavCollapsed = true;
             if (args[5] == "comparar" && shell.Pages[page] is ViewModels.InternetViewModel net) { await net.Dns.RefreshAsync(); net.Dns.CompareCommand.Execute(null); }
+            if (args[5] == "resumo" && shell.Pages[page] is ViewModels.CleanupViewModel clean)
+            {
+                var sample = new CleanupResult { BytesFreed = 46_900_000_000, FilesDeleted = 65902, FilesSkipped = 36 };
+                foreach (var (c, gb) in clean.Categories.Zip([13.7, 0.002, 0, 2.3, 0, 11.1, 0.5, 3.9, 1.6, 7.6, 5.5])) sample.Items.Add(new(c.Name, c.Glyph, (long)(gb * 1e9), "", false));
+                clean.Result = ViewModels.CleanupSummary.Build(sample, TimeSpan.FromSeconds(165), (286_000_000_000, 1_000_000_000_000), (333_000_000_000, 1_000_000_000_000));
+            }
             if (args[5].StartsWith("analisar:", StringComparison.Ordinal))
             {
                 var folder = args[5]["analisar:".Length..];

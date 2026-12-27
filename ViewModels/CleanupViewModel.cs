@@ -8,6 +8,28 @@ using LiberaEspaco.Views;
 
 namespace LiberaEspaco.ViewModels;
 
+/// <summary>Uma categoria no resumo da limpeza. Part: parte do total, em %.</summary>
+public sealed record CleanupSummaryRow(string Name, string Glyph, string SizeText, double Part, string ToolTip);
+
+/// <summary>Resumo mostrado quando a limpeza termina.</summary>
+public sealed record CleanupSummary(string Title, string Subtitle, string DriveText, double DrivePercent, string DriveUsedText, IReadOnlyList<CleanupSummaryRow> Rows, string Failures)
+{
+    public static CleanupSummary Build(CleanupResult r, TimeSpan time, (long Free, long Total)? before, (long Free, long Total)? after)
+    {
+        var rows = r.Items.Where(i => i.Bytes > 0).OrderByDescending(i => i.Bytes)
+            .Select(i => new CleanupSummaryRow(i.Name, i.Glyph, Format.Bytes(i.Bytes), i.Bytes * 100.0 / Math.Max(1, r.BytesFreed), i.Status)).ToList();
+        var parts = new List<string> { L.P(r.FilesDeleted, "{0:N0} arquivo apagado", "{0:N0} arquivos apagados") };
+        if (r.FilesSkipped > 0) parts.Add(CleanupService.SkippedText(r.FilesSkipped));
+        parts.Add(time.TotalSeconds < 60 ? L.F("{0} s", Math.Max(1, (int)time.TotalSeconds)) : L.F("{0} min {1} s", (int)time.TotalMinutes, time.Seconds));
+        var used = after is { Total: > 0 } a ? (a.Total - a.Free) * 100.0 / a.Total : double.NaN;
+        return new((r.Canceled ? L.T("Cancelada: ") : "") + (r.BytesFreed > 0 ? L.F("{0} liberados", Format.Bytes(r.BytesFreed)) : L.T("Nada para liberar")),
+            string.Join("  •  ", parts),
+            before is { } b && after is { } n ? L.F("Livre no disco do Windows: {0} antes, {1} agora", Format.Bytes(b.Free), Format.Bytes(n.Free)) : "",
+            used, double.IsNaN(used) ? "–" : used.ToString("0") + "%", rows,
+            string.Join("\n", r.Items.Where(i => i.Failed).Select(i => i.Name + ": " + i.Status)));
+    }
+}
+
 public sealed class CleanupViewModel : PageViewModel
 {
     private CancellationTokenSource? _analyzeCts;
@@ -22,6 +44,7 @@ public sealed class CleanupViewModel : PageViewModel
             SortOption.By<CleanupCategory>(L.T("Nome"), c => c.Name));
 
         RefreshCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
+        CloseResultCommand = new RelayCommand(() => Result = null);
         StopScanCommand = new RelayCommand(() => _analyzeCts?.Cancel(), () => IsScanning);
         CleanCommand = new RelayCommand(() => _ = CleanSelectedAsync(), () => !IsBusy && !IsScanning && Categories.Any(c => c.IsSelected && c.IsAvailable));
         SelectDefaultCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.DefaultSelected && c.IsAvailable; });
@@ -61,6 +84,18 @@ public sealed class CleanupViewModel : PageViewModel
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand StopScanCommand { get; }
+    public RelayCommand CloseResultCommand { get; }
+
+    private CleanupSummary? _result;
+    /// <summary>Resumo da última limpeza, no lugar da lista até o usuário voltar.</summary>
+    public CleanupSummary? Result { get => _result; internal set { if (Set(ref _result, value)) OnPropertyChanged(nameof(HasResult)); } }
+    public bool HasResult => Result is not null;
+
+    private static (long, long)? WindowsDrive()
+    {
+        try { var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!); return (d.AvailableFreeSpace, d.TotalSize); }
+        catch (IOException) { return null; }
+    }
     public RelayCommand CleanCommand { get; }
     public RelayCommand SelectDefaultCommand { get; }
     public RelayCommand SelectAllCommand { get; }
@@ -102,6 +137,7 @@ public sealed class CleanupViewModel : PageViewModel
 
     private async Task AnalyzeAsync()
     {
+        Result = null;
         _analyzeCts?.Cancel();
         _analyzeCts = new CancellationTokenSource();
         var ct = _analyzeCts.Token;
@@ -153,7 +189,9 @@ public sealed class CleanupViewModel : PageViewModel
         await RunBusyAsync(L.T("Preparando a limpeza…"), async ct =>
         {
             if (running.Count > 0) await Task.Run(() => CleanupService.CloseProcesses(running), ct);
+            var (before, clock) = (WindowsDrive(), System.Diagnostics.Stopwatch.StartNew());
             var r = await CleanupService.CleanAsync(selected, TextProgress(), ct);
+            Result = CleanupSummary.Build(r, clock.Elapsed, before, WindowsDrive());
             // cancelar no meio não desfaz o que já foi apagado: o total liberado vale do mesmo jeito
             SettingsService.AddCleaned(r.BytesFreed);
             Report = (r.Canceled ? L.T("Cancelada: ") : "") + Format.Bytes(r.BytesFreed) + L.T(" liberados • ") + L.P(r.FilesDeleted, "{0:N0} arquivo apagado", "{0:N0} arquivos apagados") +
