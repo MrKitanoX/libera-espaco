@@ -552,7 +552,8 @@ public sealed class ShellViewModel : ObservableObject
     /// <summary>"Página: o que está fazendo" de cada trabalho que não deveria ser interrompido.</summary>
     public IReadOnlyList<string> UnfinishedWork => Nav.All
         .Where(i => Pages.TryGetValue(i.Key, out var p) && p is PageViewModel { WarnBeforeClosing: true })
-        .Select(i => i.Title + (((PageViewModel)Pages[i.Key]).BusyText is { Length: > 0 } text ? ": " + text.Split('\n')[0] : "")).ToList();
+        .Select(i => i.Title + (((PageViewModel)Pages[i.Key]).BusyText is { Length: > 0 } text ? ": " + text.Split('\n')[0] : ""))
+        .Concat(Programs.WarnBeforeClosing ? [L.T("Programas") + ": " + Programs.BusyTitle] : []).ToList();
 
     private string _currentKey = "";
     public string CurrentKey

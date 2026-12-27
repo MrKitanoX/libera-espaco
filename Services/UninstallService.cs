@@ -105,7 +105,7 @@ public static class UninstallService
 
         Log.Info("Executando desinstalador: " + description);
 
-        var psi = new ProcessStartInfo(exe, args) { UseShellExecute = true };
+        var psi = new ProcessStartInfo(ProcessUtil.SystemTool(exe), args) { UseShellExecute = true };
         if (app.Kind == AppKind.StoreApp) { psi.UseShellExecute = false; psi.CreateNoWindow = true; }
         var wd = Path.IsPathRooted(exe) ? Path.GetDirectoryName(exe) : null;
         if (wd is not null && Directory.Exists(wd)) psi.WorkingDirectory = wd;

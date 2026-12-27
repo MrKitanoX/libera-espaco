@@ -17,5 +17,12 @@
  "Se fechar agora, isso pode ficar pela metade.": "If you close now, this may be left half done.",
  "Fechar mesmo assim": "Close anyway",
  "Continuar aberto": "Keep open",
- "Ocorreu um erro inesperado:\n\n{0}\n\nO detalhe foi gravado no log em:\n{1}": "An unexpected error occurred:\n\n{0}\n\nDetails were written to the log in:\n{1}"
+ "Ocorreu um erro inesperado:\n\n{0}\n\nO detalhe foi gravado no log em:\n{1}": "An unexpected error occurred:\n\n{0}\n\nDetails were written to the log in:\n{1}",
+ "controla o proxy": "controls the proxy",
+ "conversa com programas do PC": "talks to programs on this PC",
+ "acessa cookies": "accesses cookies",
+ "gerencia downloads": "manages downloads",
+ "Loja do Edge": "Edge Add-ons",
+ "Restaurado": "Restored",
+ "Restaurada": "Restored"
 }

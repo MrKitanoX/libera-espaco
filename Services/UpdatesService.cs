@@ -44,7 +44,7 @@ public static class UpdatesService
 {
     private static (int Code, string Output) RunWinget(string args, int timeoutMs, Action<string>? onLine = null, CancellationToken ct = default)
     {
-        var psi = new ProcessStartInfo("winget.exe", args)
+        var psi = new ProcessStartInfo(ProcessUtil.SystemTool("winget.exe"), args)
         {
             UseShellExecute = false,
             CreateNoWindow = true,

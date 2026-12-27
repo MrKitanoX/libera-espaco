@@ -127,7 +127,7 @@ public static partial class InstalledAppsService
         var list = new List<InstalledApp>();
         try
         {
-            var psi = new ProcessStartInfo("powershell.exe")
+            var psi = new ProcessStartInfo(ProcessUtil.SystemTool("powershell.exe"))
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,

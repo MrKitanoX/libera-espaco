@@ -176,11 +176,28 @@ public static class ProcessUtil
         return killed;
     }
 
+    /// <summary>
+    /// Caminho completo de uma ferramenta do Windows chamada só pelo nome. Sem isto, um arquivo de mesmo nome na pasta do
+    /// LiberaEspaço (que roda como administrador) seria executado no lugar dela. Nome desconhecido volta como veio.
+    /// </summary>
+    public static string SystemTool(string file)
+    {
+        if (file.Contains('\\') || file.Contains('/')) return file;
+        var name = file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? file : file + ".exe";
+        string[] folders =
+        [
+            Environment.SystemDirectory, Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0"),
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps")
+        ];
+        return folders.Select(f => Path.Combine(f, name)).FirstOrDefault(File.Exists) ?? file;
+    }
+
     public static (int ExitCode, string Output) Run(string file, string args, int timeoutMs = 60000)
     {
         try
         {
-            var psi = new ProcessStartInfo(file, args)
+            var psi = new ProcessStartInfo(SystemTool(file), args)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -216,8 +233,8 @@ public static class ProcessUtil
     {
         try
         {
-            if (Directory.Exists(path)) Process.Start("explorer.exe", "\"" + path + "\"");
-            else if (File.Exists(path)) Process.Start("explorer.exe", "/select,\"" + path + "\"");
+            if (Directory.Exists(path)) Process.Start(SystemTool("explorer.exe"), "\"" + path + "\"");
+            else if (File.Exists(path)) Process.Start(SystemTool("explorer.exe"), "/select,\"" + path + "\"");
         }
         catch (Exception ex) { Log.Error("Falha ao abrir pasta", ex); }
     }
@@ -229,7 +246,7 @@ public static class ProcessUtil
             using var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Applets\Regedit");
             k?.SetValue("LastKey", fullPath);
             foreach (var p in Process.GetProcessesByName("regedit")) { try { p.Kill(); p.WaitForExit(2000); } catch { } }
-            Process.Start(new ProcessStartInfo("regedit.exe") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(SystemTool("regedit.exe")) { UseShellExecute = true });
         }
         catch (Exception ex) { Log.Error("Falha ao abrir o Editor do Registro", ex); }
     }

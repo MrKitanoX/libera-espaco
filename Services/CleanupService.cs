@@ -656,7 +656,7 @@ public static class CleanupService
     {
         var before = FreeSpace();
         progress?.Report(L.T("DISM: limpando o repositório de componentes (pode levar vários minutos)…"));
-        var psi = new ProcessStartInfo("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart")
+        var psi = new ProcessStartInfo(ProcessUtil.SystemTool("dism.exe"), "/Online /Cleanup-Image /StartComponentCleanup /NoRestart")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
