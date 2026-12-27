@@ -1,8 +1,97 @@
 <UserControl x:Class="LiberaEspaco.Views.Pages.DriversPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:l="clr-namespace:LiberaEspaco">
-    <Grid Margin="24,10,24,16">
-        <TextBlock Text="{l:T 'Drivers antigos'}" Style="{StaticResource PageTitle}"/>
+             xmlns:l="clr-namespace:LiberaEspaco"
+             xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <Grid>
+        <Grid Margin="24,10,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <ToggleButton Style="{StaticResource ChipToggle}" IsChecked="{Binding ShowAll}" Content="{l:T 'Mostrar os que ficam'}" Margin="0,0,8,0"
+                                  ToolTip="{l:T 'Lista todos os drivers de terceiros e por que cada um fica'}"/>
+                    <Button Style="{StaticResource GhostButton}" Content="{l:T 'Abrir backup'}" Command="{Binding OpenBackupCommand}" Margin="0,0,8,0"
+                            ToolTip="{l:T 'Para reinstalar um driver: botão direito no arquivo .inf dele e Instalar'}"/>
+                    <Button Command="{Binding RefreshCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{l:T 'Verificar de novo'}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T 'Drivers antigos'}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T 'Versões que já foram substituídas e nenhum dispositivo usa.'}" Style="{StaticResource PageSubtitle}"/>
+                </StackPanel>
+            </DockPanel>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}">
+                <Grid>
+                    <ListBox ItemsSource="{Binding ItemsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             VirtualizingPanel.IsVirtualizingWhenGrouping="True" AutomationProperties.Name="{l:T 'Drivers antigos'}">
+                        <ListBox.GroupStyle>
+                            <GroupStyle HeaderTemplate="{StaticResource GroupHeaderTemplate}" ContainerStyle="{StaticResource PlainGroupItem}"/>
+                        </ListBox.GroupStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Background="Transparent" ToolTip="{Binding Tooltip}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="0,0,6,0" AutomationProperties.Name="{Binding Name}"
+                                              Visibility="{Binding IsOffered, Converter={StaticResource BoolToVis}}"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                        <DockPanel LastChildFill="False">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                            <Border Style="{StaticResource Badge}" Background="{StaticResource WarnSoftBrush}" ToolTip="{Binding DoubtText}"
+                                                    Visibility="{Binding HasDoubt, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'Confira antes'}" Foreground="{StaticResource WarnBrush}"/>
+                                            </Border>
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding VersionText}" Style="{StaticResource Dim}" FontSize="12" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" FontSize="11.5" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Margin="0,3,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460" IsHitTestVisible="False"
+                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="36" Foreground="{StaticResource OkBrush}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'Nenhum driver antigo encontrado'}" FontSize="15" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{l:T 'Volte aqui depois de atualizar a placa de vídeo.'}" Style="{StaticResource Dim}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Problem}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextTrimming="None" TextAlignment="Center" MaxWidth="420" IsHitTestVisible="False"
+                               VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Problem, Converter={StaticResource EmptyToVis}}"/>
+                </Grid>
+            </Border>
+
+            <DockPanel Grid.Row="2" Margin="0,14,0,0" LastChildFill="False" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Command="{Binding RemoveCommand}" MinHeight="38" MinWidth="170" AutomationProperties.Name="Remover drivers">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
+                        <TextBlock Text="{l:T 'Remover drivers'}" Foreground="White"/>
+                    </StackPanel>
+                </Button>
+                <CheckBox DockPanel.Dock="Right" IsChecked="{Binding CreateRestorePoint}" Content="{l:T 'Criar ponto de restauração antes'}" VerticalAlignment="Center" Margin="0,0,18,0"
+                          Visibility="{Binding IsElevated, Mode=OneWay, Converter={StaticResource BoolToVis}}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{l:T 'Abra o LiberaEspaço como administrador para remover.'}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,18,0"
+                           Visibility="{Binding IsElevated, Mode=OneWay, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+            </DockPanel>
+        </Grid>
+
+        <c:BusyOverlay/>
     </Grid>
 </UserControl>
