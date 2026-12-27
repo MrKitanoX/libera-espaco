@@ -4,9 +4,12 @@
 
 ### Páginas novas
 - **Internet**: testa download, upload, ping e oscilação com servidores da Cloudflare, só quando você clica. Se ela recusar, usa um segundo servidor e mostra qual foi. Diz se a conexão serve para vídeo em 4K, chamadas e jogos, avisa quando o cabo ou o Wi-Fi limita a velocidade e guarda os últimos 50 testes no PC. O IP público não é guardado nem mostrado.
+- **Diagnóstico da conexão** na página Internet: confere separadamente o roteador, a internet e o DNS e diz onde está o problema.
 - **Trocar o DNS** na página Internet: Cloudflare, Google, Quad9, OpenDNS, AdGuard ou os endereços que você digitar, com comparação do tempo de resposta. O servidor é testado antes e, se os sites pararem de abrir, a configuração anterior volta sozinha. "Desfazer troca" volta ao DNS de antes.
-- **Saúde dos discos**: estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e lido, erros e o que foi conferido em cada NVMe, SSD e HD, quando o disco informa. Avisa com o motivo em linguagem simples e orienta o backup. Inclui um teste de velocidade de leitura e gravação que não usa o cache do Windows.
-- **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU, memória, placa de vídeo, disco e rede ao vivo. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.
+- **Saúde dos discos**: estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e lido, erros e o que foi conferido em cada NVMe, SSD e HD, quando o disco informa. Avisa com o motivo em linguagem simples e orienta o backup. Guarda o histórico do desgaste e, se você ligar, confere os discos uma vez por dia e avisa só quando algo piora. Inclui um teste de velocidade de leitura e gravação que não usa o cache do Windows.
+- **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU, memória, placa de vídeo, disco e rede ao vivo, gráfico do último minuto, temperatura da placa de vídeo e os programas que mais usam cada parte. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.
+- **Fotos parecidas**: acha a mesma foto em tamanhos ou qualidades diferentes e fotos tiradas em sequência, lado a lado, com a de maior resolução indicada. Nada vem marcado: você compara e decide. As removidas vão para a Lixeira e sempre sobra uma de cada grupo.
+- **Mover de disco**: leva programas e jogos grandes para outro disco interno, e eles continuam abrindo pelos mesmos atalhos. Cada arquivo é copiado e conferido antes de o original sair, e "Trazer de volta" desfaz. Se o PC desligar no meio, a mudança é terminada ou desfeita ao abrir a página de novo.
 - **Drivers antigos**: encontra versões substituídas que nenhum dispositivo usa, nem os desconectados. Cada driver é copiado e conferido antes de sair e pode ser devolvido em Backups.
 - **Reparo do Windows**: ferramentas oficiais com um clique (DISM e SFC, chkdsk, otimização de unidades, DNS, rede, ícones, Explorador, impressão, Microsoft Store), com andamento ao vivo e resultado em linguagem simples.
 
@@ -23,6 +26,9 @@
 
 ### Limpeza e arquivos
 - Novas categorias de limpeza: logs de aplicativos (marcada), músicas em cache do Spotify, cache de mídia da Adobe e instaladores de driver da NVIDIA (desmarcadas). Mais caches de shaders e de desenvolvimento.
+- Ao terminar, um **resumo da limpeza** mostra quanto cada categoria liberou e o espaço livre antes e depois.
+- **Temporários** usados nas últimas 24 horas, ou com um programa rodando de dentro da pasta, ficam inteiros.
+- **Ícone perto do relógio**, desligado por padrão: mostra o espaço livre e faz uma limpeza rápida das categorias recomendadas. Com ele ligado, fechar a janela só a esconde.
 - A lista de programas instalados pode ser exportada em CSV ou texto.
 - Cancelar uma limpeza para na hora e informa o que já foi liberado.
 

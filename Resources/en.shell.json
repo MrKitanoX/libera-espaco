@@ -124,5 +124,15 @@
  "Marcar todas menos a melhor": "Select all but the best",
  "Melhor é a de maior resolução. Confira antes de remover: em fotos de sequência, a mais bonita pode ser outra.": "Best means the highest resolution. Check before removing: in burst photos, the nicest one may be another.",
  "maior resolução": "highest resolution",
- "Abrir a foto": "Open the photo"
+ "Abrir a foto": "Open the photo",
+ "Abrir o LiberaEspaço": "Open LiberaEspaço",
+ "Limpeza rápida": "Quick clean",
+ "Sair": "Quit",
+ "{0} {1} livres": "{0} {1} free",
+ "Ícone perto do relógio": "Icon near the clock",
+ "Mostra o espaço livre e faz uma limpeza rápida. Com ele ligado, fechar a janela só a esconde; para sair, use o menu do ícone.": "Shows the free space and does a quick clean. While it's on, closing the window only hides it; to quit, use the icon's menu.",
+ "O LiberaEspaço continua aberto": "LiberaEspaço is still open",
+ "Ele está perto do relógio. Para sair, clique no ícone com o botão direito.": "It's near the clock. To quit, right-click the icon.",
+ "Já há uma limpeza ou análise em andamento.": "A cleanup or scan is already running.",
+ "A limpeza não terminou. Abra o LiberaEspaço para ver o que houve.": "The cleanup didn't finish. Open LiberaEspaço to see what happened."
 }

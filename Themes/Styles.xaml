@@ -920,7 +920,7 @@
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <ContentPresenter x:Name="IconHost" ContentSource="Icon" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <ContentPresenter x:Name="IconHost" ContentSource="Icon" Margin="0,0,10,0" VerticalAlignment="Center" TextElement.FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
                             <TextBlock x:Name="Check" Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,10,0" Visibility="Collapsed"/>
                             <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center">
                                 <ContentPresenter.Resources>

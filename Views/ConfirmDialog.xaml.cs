@@ -43,8 +43,14 @@ public partial class ConfirmDialog : Window
     private static ConfirmDialog Build(Window? owner, string title, string message, string confirmText, bool danger, bool info, string? cancelText)
     {
         var dlg = new ConfirmDialog();
-        if (owner is not null && owner.IsLoaded) dlg.Owner = owner;
-        else dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (owner is not null && owner.IsVisible) dlg.Owner = owner;
+        else
+        {
+            // janela guardada perto do relógio: o aviso precisa aparecer sozinho e por cima
+            dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            dlg.ShowInTaskbar = true;
+            dlg.Topmost = true;
+        }
 
         dlg.TitleText.Text = Translate(title);
         dlg.MessageText.Text = message;

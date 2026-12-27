@@ -65,6 +65,14 @@
                     </DockPanel>
                     <Border Style="{StaticResource RowLine}"/>
                     <DockPanel Style="{StaticResource Row}">
+                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource SwitchToggle}" IsChecked="{Binding TrayIcon}" AutomationProperties.Name="{l:T 'Ícone perto do relógio'}"/>
+                        <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
+                            <TextBlock Text="{l:T 'Ícone perto do relógio'}" Style="{StaticResource RowTitle}"/>
+                            <TextBlock Text="{l:T 'Mostra o espaço livre e faz uma limpeza rápida. Com ele ligado, fechar a janela só a esconde; para sair, use o menu do ícone.'}" Style="{StaticResource RowText}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Style="{StaticResource RowLine}"/>
+                    <DockPanel Style="{StaticResource Row}">
                         <Button DockPanel.Dock="Right" Content="{l:T 'Restaurar avisos'}" Command="{Binding RestoreWarningsCommand}" VerticalAlignment="Center" AutomationProperties.Name="Restaurar todos os avisos"/>
                         <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
                             <TextBlock Text="{l:T 'Perguntas antes de cada ação'}" Style="{StaticResource RowTitle}" ToolTip="{l:T 'Reativa os avisos em que você marcou para não mostrar mais'}"/>

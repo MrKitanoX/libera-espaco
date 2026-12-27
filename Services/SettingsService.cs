@@ -60,6 +60,9 @@ public sealed class AppSettings
     public DateTime? LastUpdateCheck { get; set; }
     public string SkippedVersion { get; set; } = "";
     public bool NotifyAutoClean { get; set; } = true;
+    /// <summary>Ícone perto do relógio; com ele, fechar a janela só a esconde.</summary>
+    public bool TrayIcon { get; set; }
+    public bool TrayHintShown { get; set; }
     /// <summary>Avisos de confirmação que o usuário pediu para não mostrar mais.</summary>
     public List<string> SuppressedConfirmations { get; set; } = [];
     public List<ExclusionEntry> Exclusions { get; set; } = [];

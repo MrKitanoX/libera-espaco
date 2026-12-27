@@ -100,10 +100,18 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
         if (e.Cancel || !App.IsInteractive) return;
-        if (!App.ConfirmClose()) { e.Cancel = true; return; }
-        if (WindowPlacement.Capture(this) is not { } placement) return;
-        SettingsService.Current.Window = placement;
-        SettingsService.Save();
+        var hide = App.ClosesToTray;
+        if (!hide && !App.ConfirmClose()) { e.Cancel = true; return; }
+        // escondida, a posição já foi guardada quando ela saiu da tela
+        if (IsVisible && WindowPlacement.Capture(this) is { } placement)
+        {
+            SettingsService.Current.Window = placement;
+            SettingsService.Save();
+        }
+        if (!hide) return;
+        e.Cancel = true;
+        // esconder dentro do próprio fechamento não é permitido
+        Dispatcher.BeginInvoke(App.HideToTray);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -140,6 +148,7 @@ public partial class MainWindow : Window
         if (SingleInstance.IsActivateMessage(msg))
         {
             handled = true;
+            if (!IsVisible) Show(); // guardada perto do relógio
             SingleInstance.BringToFront(hwnd);
             // com um diálogo aberto a página não muda por baixo dele
             var index = (int)wParam - 1;

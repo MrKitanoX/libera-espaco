@@ -20,14 +20,17 @@ Criado por **[MrKitanoX](https://github.com/MrKitanoX)**.
 | **Analisador de disco** | Mostra o que ocupa cada unidade ou pasta, com barras e mapa de blocos proporcional. Duplo clique entra na pasta; itens podem ir para a Lixeira. Pastas do Windows e do perfil são protegidas. |
 | **Arquivos grandes** | Procura arquivos grandes e antigos (Downloads por padrão) com filtro de tamanho, idade e tipo (instaladores, compactados, ISO, vídeos…). |
 | **Duplicados** | Compara o conteúdo por SHA-256 (tamanho, depois início e fim, depois o arquivo inteiro). Ignora hard links, arquivos só na nuvem e, por padrão, pastas de projetos (`.git`, `node_modules`, `bin`, `obj`…). Regras para escolher qual cópia manter; nunca apaga todas as cópias de um grupo. |
+| **Fotos parecidas** | Compara a imagem, não o arquivo: acha a mesma foto em outro tamanho ou qualidade e fotos em sequência. Nada vem marcado, as removidas vão para a Lixeira e sempre sobra uma de cada grupo. |
+| **Mover de disco** | Leva programas e jogos grandes para outro disco interno NTFS e deixa uma junção no endereço antigo. Copia, confere byte a byte e só então apaga o original; dá para trazer de volta. Recusa pastas do Windows, da Microsoft Store e de serviços. |
 | **Inicialização** | Programas do registro Run, pastas Inicializar, tarefas de logon e boot e serviços automáticos de terceiros. Desativar usa o mesmo mecanismo do Gerenciador de Tarefas e pode ser desfeito; excluir guarda backup. Aponta entradas para arquivos que não existem mais. |
 | **Atualizações** | Lista e instala atualizações pelo winget (fonte oficial `winget`), em modo silencioso. |
 | **Menu e extensões** | Oculta itens do menu do botão direito (verbos e extensões do shell) de forma reversível. Lista as extensões de Chrome, Edge, Brave, Opera, Vivaldi e Firefox com a loja de origem, permissões amplas e instalações repetidas, e abre a página de extensões do navegador no perfil certo. |
 | **Drivers antigos** | Encontra versões substituídas de drivers que nenhum dispositivo usa, nem os desconectados. Cada driver é exportado e conferido antes de sair, e a remoção nunca é forçada. |
-| **Meu computador** | Processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. A ficha pode ser copiada para pedir suporte. |
-| **Saúde dos discos** | Estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e erros de cada NVMe, SSD e HD, quando o disco informa, e teste de velocidade de leitura e gravação. |
+| **Meu computador** | Processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU, memória, placa de vídeo, disco e rede ao vivo, temperatura da placa de vídeo e os programas que mais usam cada um. A ficha pode ser copiada para pedir suporte. |
+| **Saúde dos discos** | Estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e erros de cada NVMe, SSD e HD, quando o disco informa, com histórico do desgaste, conferência diária opcional e teste de velocidade de leitura e gravação. |
 | **Internet** | Testa download, upload, ping e oscilação, diz para que a conexão serve e guarda os últimos 50 testes no PC. Também compara e troca o servidor DNS. |
 | **Reparo do Windows** | Ferramentas oficiais com um clique: DISM e SFC, chkdsk, otimização de unidades, cache DNS, redefinição da rede, ícones e miniaturas, Explorador, fila de impressão e cache da Microsoft Store. |
+| **Ícone perto do relógio** | Opcional, em Configurações: mostra o espaço livre e faz uma limpeza rápida das categorias recomendadas. Com ele ligado, fechar a janela só a esconde. |
 | **Backups** | Todas as sessões de remoção com o que foi salvo: chaves e serviços em `.reg`, tarefas em `.xml`, arquivos na Lixeira. Restaura item por item, avisando quando a pasta do programa já não existe. |
 
 ## Segurança
@@ -106,7 +109,7 @@ No GitHub, `.github/workflows/ci.yml` compila e roda os testes a cada envio. `re
 ## Linha de comando
 
 ```powershell
-LiberaEspaco.exe --page disco                                      # abre numa página (inicio, programas, sobras, drivers, limpeza, disco, grandes, duplicados, sistema, saude, internet, inicializacao, atualizacoes, contexto, reparo, backups, configuracoes, sobre)
+LiberaEspaco.exe --page disco                                      # abre numa página (inicio, programas, sobras, drivers, limpeza, disco, grandes, duplicados, fotos, mover, sistema, saude, internet, inicializacao, atualizacoes, contexto, reparo, backups, configuracoes, sobre)
 LiberaEspaco.exe --lang en --theme light                           # idioma (pt, en, system) e tema (dark, light, system) só nesta execução
 LiberaEspaco.exe --no-update-check                                 # não consulta o GitHub ao abrir
 LiberaEspaco.exe --auto-clean                                      # limpeza automática com as categorias salvas (usado pela tarefa agendada)

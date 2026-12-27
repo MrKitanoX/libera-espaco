@@ -186,6 +186,28 @@ public sealed class CleanupViewModel : PageViewModel
             if (!close) running = [];
         }
 
+        await CleanAsync(selected, running);
+    }
+
+    /// <summary>Limpeza pelo ícone perto do relógio: só as categorias recomendadas, sem dados de navegação nem as que pedem um aviso. Devolve o texto da notificação, ou null se o usuário desistiu.</summary>
+    public async Task<string?> QuickCleanAsync()
+    {
+        if (IsBusy || IsScanning) return L.T("Já há uma limpeza ou análise em andamento.");
+        await AnalyzeAsync();
+        var list = QuickCategories(Categories);
+        if (list.Count == 0) return L.T("Nada para limpar agora.");
+        if (!ConfirmDialog.Ask("cleanup.quick", L.T("Limpeza rápida"),
+                string.Join("\n", list.Select(c => "• " + c.Name + ": " + c.SizeText)) + L.T("\n\nOs arquivos são apagados definitivamente (não vão para a Lixeira)."), L.T("Limpar agora"), danger: true)) return null;
+        Report = "";
+        await CleanAsync(list, []);
+        return Report.Length > 0 ? Report : L.T("A limpeza não terminou. Abra o LiberaEspaço para ver o que houve.");
+    }
+
+    internal static List<CleanupCategory> QuickCategories(IEnumerable<CleanupCategory> all)
+        => all.Where(c => c.DefaultSelected && c.IsAvailable && c.Warning.Length == 0 && c.Group != L.T(CleanupService.GroupPrivacy) && c.SizeBytes > 0).ToList();
+
+    private async Task CleanAsync(List<CleanupCategory> selected, List<string> running)
+    {
         await RunBusyAsync(L.T("Preparando a limpeza…"), async ct =>
         {
             if (running.Count > 0) await Task.Run(() => CleanupService.CloseProcesses(running), ct);

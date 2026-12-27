@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -67,5 +67,23 @@ public static class RenderDiagnostics
         sb.AppendLine("salvo: " + file);
         if (L.MissingKeys.Count > 0) sb.AppendLine("sem tradução: " + string.Join(" | ", L.MissingKeys));
         window.Close();
+    }
+
+    /// <summary>--diag tray "menu.png": mostra o ícone perto do relógio por alguns segundos, abre o menu como o botão direito faria e o desenha.</summary>
+    internal static async Task TrayAsync(string file, System.Text.StringBuilder sb)
+    {
+        using var tray = new TrayMenu(() => { }, () => { }, () => { });
+        await Task.Delay(700);
+        sb.AppendLine("aceito: " + tray.Icon.IsShown + ", conhecido pelo Windows: " + tray.Icon.IsKnownToWindows());
+        tray.Icon.SimulateRightClick();
+        await Task.Delay(700);
+        if (tray.Menu is not { IsOpen: true } menu) { sb.AppendLine("ERRO: o menu não abriu"); return; }
+        sb.AppendLine("itens: " + string.Join(" | ", menu.Items.OfType<System.Windows.Controls.MenuItem>().Select(i => i.Header)));
+        var bmp = new RenderTargetBitmap((int)(menu.ActualWidth * 2), (int)(menu.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        bmp.Render(menu);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        await using var fs = File.Create(file);
+        enc.Save(fs);
     }
 }

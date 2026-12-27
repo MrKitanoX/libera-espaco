@@ -30,6 +30,9 @@ public static partial class DiagnosticsExtra
             case "repair": task = RepairDiagnostics.RunAsync(args, sb); break;
             case "drivers": task = DriversDiagnostics.RunAsync(args, sb); break;
             case "diskbench": task = DiskBenchmarkDiagnostics.RunAsync(args, sb); break;
+            case "tray":
+                task = RenderDiagnostics.TrayAsync(args[0], sb);
+                break;
             case "move-roundtrip":
                 // --diag move-roundtrip <pasta> <destino>: leva a pasta e traz de volta. Só para pastas de teste.
                 task = Task.Run(() =>

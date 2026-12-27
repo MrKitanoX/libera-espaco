@@ -101,10 +101,76 @@ public partial class App : Application
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
+        UpdateTray();
+    }
+
+    // ------------------------------------------------------------------------------------------------ perto do relógio
+
+    private static TrayMenu? _tray;
+    private static bool _exiting;
+
+    /// <summary>Mostra ou tira o ícone, conforme a configuração.</summary>
+    public static void UpdateTray()
+    {
+        if (!IsInteractive) return;
+        if (SettingsService.Current.TrayIcon == _tray is not null) return;
+        if (_tray is not null) { _tray.Dispose(); _tray = null; return; }
+        _tray = new TrayMenu(ShowWindow, QuickClean, Quit);
+    }
+
+    /// <summary>Fechar a janela deve só escondê-la: o ícone está lá e ninguém pediu para sair de verdade.</summary>
+    public static bool ClosesToTray => _tray is { Icon.IsShown: true } && !_exiting && !_closeApproved;
+
+    public static void HideToTray()
+    {
+        Current.MainWindow?.Hide();
+        if (SettingsService.Current.TrayHintShown) return;
+        SettingsService.Current.TrayHintShown = true;
+        SettingsService.Save();
+        _tray?.Icon.Notify(L.T("O LiberaEspaço continua aberto"), L.T("Ele está perto do relógio. Para sair, clique no ícone com o botão direito."));
+    }
+
+    public static void ShowWindow()
+    {
+        if (Current.MainWindow is not { } window) return;
+        window.Show();
+        SingleInstance.BringToFront(new System.Windows.Interop.WindowInteropHelper(window).Handle);
+    }
+
+    /// <summary>Há uma pergunta aberta esperando resposta: ela vem para a frente e o menu não faz mais nada.</summary>
+    private static bool HasDialog()
+    {
+        if (Current.Windows.OfType<ConfirmDialog>().FirstOrDefault(w => w.IsVisible) is not { } dialog) return false;
+        if (dialog.Owner is not null) ShowWindow(); else dialog.Activate();
+        return true;
+    }
+
+    private static async void QuickClean()
+    {
+        if (HasDialog() || Current.MainWindow?.DataContext is not ViewModels.ShellViewModel shell) return;
+        try
+        {
+            var text = await shell.Cleanup.QuickCleanAsync();
+            if (text is not null) _tray?.Icon.Notify(L.T("Limpeza rápida"), text);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Limpeza rápida falhou", ex);
+            _tray?.Icon.Notify(L.T("Limpeza rápida"), L.T("Erro: ") + ex.Message);
+        }
+    }
+
+    private static void Quit()
+    {
+        if (HasDialog()) return;
+        _exiting = true;
+        Current.MainWindow?.Close();
+        _exiting = false; // só importa se o usuário desistiu de fechar
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
         SingleInstance.Release();
         base.OnExit(e);
     }
@@ -129,6 +195,7 @@ public partial class App : Application
         {
             var exe = Environment.ProcessPath;
             if (exe is null || !ConfirmClose()) return;
+            _exiting = true;
             SingleInstance.Release(); // o novo processo abre antes de este terminar
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory });
             Current.Shutdown();
@@ -136,7 +203,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Error("Falha ao reiniciar", ex);
-            _closeApproved = false;
+            _closeApproved = _exiting = false;
             SingleInstance.TryAcquire();
         }
     }

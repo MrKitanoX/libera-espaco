@@ -100,6 +100,12 @@ public sealed class SettingsViewModel : ObservableObject
         set { SettingsService.Current.NotifyAutoClean = value; SettingsService.Save(); OnPropertyChanged(); }
     }
 
+    public bool TrayIcon
+    {
+        get => SettingsService.Current.TrayIcon;
+        set { SettingsService.Current.TrayIcon = value; SettingsService.Save(); App.UpdateTray(); OnPropertyChanged(); }
+    }
+
     public string LastCheckText
     {
         get
@@ -151,6 +157,7 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(LastCheckText));
         OnPropertyChanged(nameof(CheckForUpdates));
         OnPropertyChanged(nameof(NotifyAutoClean));
+        OnPropertyChanged(nameof(TrayIcon));
         RelayCommand.Refresh();
     }
 
