@@ -23,6 +23,14 @@ public static partial class DiagnosticsExtra
             case "schedule-test": task = ScheduleTest(sb); break;
             case "remove-leftovers": task = RemoveLeftovers(Diagnostics.Arg(args, 0), sb); break;
             case "restore": task = Restore(Diagnostics.Arg(args, 0), sb); break;
+            case "speedtest": task = InternetDiagnostics.RunAsync(args, sb); break;
+            case "diskhealth": task = DiskHealthDiagnostics.RunAsync(args, sb); break;
+            case "system": task = SystemInfoDiagnostics.RunAsync(args, sb); break;
+            case "repair": task = RepairDiagnostics.RunAsync(args, sb); break;
+            case "drivers": task = DriversDiagnostics.RunAsync(args, sb); break;
+            case "diskbench": task = DiskBenchmarkDiagnostics.RunAsync(args, sb); break;
+            case "history": task = SpaceHistoryDiagnostics.RunAsync(args, sb); break;
+            case "render": task = RenderDiagnostics.RunAsync(args, sb); break;
             case "orphans": task = Orphans(Diagnostics.Arg(args, 0), sb); break;
             case "recycle":
             {

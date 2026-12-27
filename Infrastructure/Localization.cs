@@ -30,9 +30,7 @@ public static class L
         if (!IsEnglish) return;
         try
         {
-            using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("LiberaEspaco.Resources.en.json");
-            if (s is null) return;
-            _en = JsonSerializer.Deserialize<Dictionary<string, string>>(s) ?? _en;
+            _en = LoadAll();
         }
         catch { /* sem tradução: fica em português */ }
     }
@@ -55,10 +53,23 @@ public static class L
     public static IReadOnlyDictionary<string, string> English => _en;
 
     /// <summary>Carrega o dicionário inglês sem trocar o idioma (para testes e diagnóstico).</summary>
-    public static IReadOnlyDictionary<string, string> LoadEnglishDictionary()
+    public static IReadOnlyDictionary<string, string> LoadEnglishDictionary() => LoadAll();
+
+    /// <summary>Junta en.json e os en.&lt;módulo&gt;.json. Em chave repetida vale o en.json.</summary>
+    private static Dictionary<string, string> LoadAll()
     {
-        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("LiberaEspaco.Resources.en.json");
-        return s is null ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(s) ?? new Dictionary<string, string>();
+        var asm = Assembly.GetExecutingAssembly();
+        var all = new Dictionary<string, string>(StringComparer.Ordinal);
+        var names = asm.GetManifestResourceNames().Where(n => n.StartsWith("LiberaEspaco.Resources.en", StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
+            .OrderBy(n => n == "LiberaEspaco.Resources.en.json" ? 0 : 1).ThenBy(n => n, StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            using var s = asm.GetManifestResourceStream(name);
+            if (s is null) continue;
+            foreach (var (pt, en) in JsonSerializer.Deserialize<Dictionary<string, string>>(s) ?? [])
+                all.TryAdd(pt, en);
+        }
+        return all;
     }
 }
 

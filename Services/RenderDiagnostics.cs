@@ -1,0 +1,50 @@
+using System.Text;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using LiberaEspaco.Views;
+
+namespace LiberaEspaco.Services;
+
+/// <summary>
+/// --diag render &lt;página&gt; &lt;arquivo.png&gt; [segundos] [largura] [altura]: desenha a janela numa página e salva em PNG,
+/// sem mostrar nada na tela (a janela fica fora da área visível e não recebe foco). Usado para conferir a interface.
+/// </summary>
+public static class RenderDiagnostics
+{
+    public static async Task RunAsync(string[] args, StringBuilder sb)
+    {
+        var page = Diagnostics.Arg(args, 0);
+        var file = Path.GetFullPath(Diagnostics.Arg(args, 1));
+        var seconds = double.TryParse(Diagnostics.Arg(args, 2), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 4;
+        var window = new MainWindow
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowInTaskbar = false, ShowActivated = false
+        };
+        if (double.TryParse(Diagnostics.Arg(args, 3), out var w)) window.Width = w;
+        if (double.TryParse(Diagnostics.Arg(args, 4), out var h)) window.Height = h;
+        window.Show();
+        var shell = (ViewModels.ShellViewModel)window.DataContext;
+        if (!shell.Pages.ContainsKey(page)) { sb.AppendLine("página desconhecida: " + page); window.Close(); return; }
+        shell.CurrentKey = page;
+        await Task.Delay(TimeSpan.FromSeconds(seconds));
+        window.UpdateLayout();
+        const double scale = 1.25;
+        var root = (FrameworkElement)window.Content;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var rect = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+            dc.DrawRectangle(window.Background, null, rect);
+            dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, rect);
+        }
+        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        await using (var fs = File.Create(file)) enc.Save(fs);
+        sb.AppendLine("salvo: " + file);
+        if (L.MissingKeys.Count > 0) sb.AppendLine("sem tradução: " + string.Join(" | ", L.MissingKeys));
+        window.Close();
+    }
+}

@@ -343,6 +343,11 @@ public sealed class ShellViewModel : ObservableObject
             ["backups"] = Backups,
             ["configuracoes"] = Settings,
             ["sobre"] = About,
+            ["internet"] = Internet,
+            ["saude"] = DiskHealth,
+            ["sistema"] = SystemInfo,
+            ["reparo"] = Repair,
+            ["drivers"] = Drivers,
         };
         NavigateCommand = new RelayCommand(p => { if (p is string k) CurrentKey = k; });
         OpenLogCommand = new RelayCommand(() => ProcessUtil.OpenFolder(Log.LogDirectory));
@@ -365,6 +370,12 @@ public sealed class ShellViewModel : ObservableObject
     public BackupsViewModel Backups { get; } = new();
     public SettingsViewModel Settings { get; }
     public AboutViewModel About { get; } = new();
+    public InternetViewModel Internet { get; } = new();
+    public DiskHealthViewModel DiskHealth { get; } = new();
+    public SystemInfoViewModel SystemInfo { get; } = new();
+    public RepairViewModel Repair { get; } = new();
+    public DriversViewModel Drivers { get; } = new();
+    public Navigation Nav { get; } = new();
 
     public Dictionary<string, object> Pages { get; }
 
@@ -379,6 +390,7 @@ public sealed class ShellViewModel : ObservableObject
         {
             if (!Pages.ContainsKey(value)) return;
             if (!Set(ref _currentKey, value)) return;
+            Nav.SetCurrent(value);
             OnPropertyChanged(nameof(CurrentPage));
             if (CurrentPage is PageViewModel pvm) pvm.EnsureLoaded();
             if (value == "backups") Backups.Load();

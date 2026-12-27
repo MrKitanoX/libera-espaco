@@ -34,7 +34,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources\en.json" LogicalName="LiberaEspaco.Resources.en.json" />
+    <!-- en.json é o dicionário principal; cada módulo pode ter o seu en.<módulo>.json -->
+    <EmbeddedResource Include="Resources\en*.json" LogicalName="LiberaEspaco.Resources.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

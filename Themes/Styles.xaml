@@ -618,7 +618,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" Background="Transparent" CornerRadius="9" Padding="12,9">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,7">
                         <Grid>
                             <Border x:Name="Bar" Width="3" CornerRadius="2" Background="{StaticResource AccentBrush}" HorizontalAlignment="Left" Margin="-12,3,0,3" Visibility="Collapsed"/>
                             <StackPanel Orientation="Horizontal">
@@ -647,7 +647,7 @@
     <Style x:Key="NavSection" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
         <Setter Property="FontSize" Value="10.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Margin" Value="12,16,0,6"/>
+        <Setter Property="Margin" Value="12,12,0,4"/>
         <Setter Property="Opacity" Value="0.75"/>
     </Style>
 
@@ -683,6 +683,28 @@
                 <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
             </DataTrigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================ Blocos compartilhados das páginas -->
+    <!-- título de seção dentro de uma página (frase normal, sem maiúsculas) -->
+    <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="14.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="0,20,0,10"/>
+    </Style>
+    <!-- número grande de um cartão -->
+    <Style x:Key="StatValue" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="FontSize" Value="26"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+    <Style x:Key="StatCaption" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="TextTrimming" Value="None"/>
+    </Style>
+    <Style x:Key="StatCard" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Padding" Value="18,14"/>
     </Style>
 
     <!-- ============================================================ Barra de progresso -->
