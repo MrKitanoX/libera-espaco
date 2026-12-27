@@ -63,6 +63,10 @@ public sealed class AppSettings
     public List<string> SuppressedConfirmations { get; set; } = [];
     public List<ExclusionEntry> Exclusions { get; set; } = [];
     public UsageStats Stats { get; set; } = new();
+
+    /// <summary>Menu lateral só com ícones.</summary>
+    public bool NavCollapsed { get; set; }
+    public SavedWindow? Window { get; set; }
 }
 
 /// <summary>Configurações em settings.json (em %LOCALAPPDATA%\LiberaEspaco ou em .\data no modo portable).</summary>
