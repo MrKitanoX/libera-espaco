@@ -1,0 +1,100 @@
+<UserControl x:Class="LiberaEspaco.Views.Pages.MovePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:LiberaEspaco"
+             xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="FilePages.xaml"/>
+    </UserControl.Resources>
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="24,10,24,16">
+                <TextBlock Text="{l:T 'Mover de disco'}" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="{l:T 'Leva programas e jogos grandes para outro disco. Eles continuam abrindo pelos mesmos atalhos.'}" Style="{StaticResource PageSubtitle}"/>
+
+                <Border Style="{StaticResource Card}" Padding="24,28" Margin="0,14,0,0" Visibility="{Binding OneDisk, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="&#xEDA2;" Style="{StaticResource EmptyIcon}"/>
+                        <TextBlock Text="{l:T 'É preciso ter outro disco'}" Style="{StaticResource EmptyTitle}"/>
+                        <TextBlock Text="{l:T 'Só vale para discos internos em NTFS. Pendrives e discos externos ficam de fora, porque sem eles o programa pararia de abrir.'}" Style="{StaticResource EmptyText}"/>
+                    </StackPanel>
+                </Border>
+
+                <DockPanel Margin="0,14,0,10" Visibility="{Binding OneDisk, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{l:T 'Escolher outra pasta…'}" Command="{Binding ChooseCommand}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{l:T 'Mover para'}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox ItemsSource="{Binding Drives}" SelectedItem="{Binding Destination}" DisplayMemberPath="Label" MinWidth="200" HorizontalAlignment="Left" AutomationProperties.Name="{l:T 'Mover para'}"/>
+                </DockPanel>
+
+                <Border Style="{StaticResource Card}" Padding="8,10" Visibility="{Binding OneDisk, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                    <StackPanel>
+                        <DockPanel Margin="12,2,8,6">
+                            <c:SortBox DockPanel.Dock="Right" DataContext="{Binding Sort}"/>
+                            <TextBlock Text="{l:T 'Programas e jogos com mais de 500 MB'}" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="12,10" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}">
+                            <Ellipse Style="{StaticResource Spinner}" Width="14" Height="14" StrokeThickness="2.5" Margin="0,0,10,0"/>
+                            <TextBlock Text="{l:T 'Medindo as pastas dos programas…'}" Style="{StaticResource Dim}"/>
+                        </StackPanel>
+                        <TextBlock Text="{l:T 'Nenhum programa grande fora do disco escolhido. Você ainda pode escolher outra pasta.'}" Style="{StaticResource Dim}" Margin="12,10" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+                        <ItemsControl ItemsSource="{Binding Candidates}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="12,8" Background="Transparent" ToolTip="{Binding Path}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="&#xE71D;" Style="{StaticResource Icon}" FontSize="18" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left" Visibility="{Binding Icon, Converter={StaticResource NullToVis}, ConverterParameter=Inverse}"/>
+                                        <Image Source="{Binding Icon}" Width="24" Height="24" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource RowName}"/>
+                                            <TextBlock Text="{Binding Path}" Style="{StaticResource RowDetail}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0"/>
+                                        <Button Grid.Column="3" Content="{l:T 'Mover'}" VerticalAlignment="Center"
+                                                Command="{Binding DataContext.MoveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Padding="8,10" Margin="0,12,0,0" Visibility="{Binding HasMoved, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="{l:T 'Já movidos'}" Style="{StaticResource SectionTitle}" Margin="12,4,12,4"/>
+                        <ItemsControl ItemsSource="{Binding Moved}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="12,8" Background="Transparent" ToolTip="{Binding Detail}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource OkBrush}" HorizontalAlignment="Left"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource RowName}"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource RowDetail}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0"/>
+                                        <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE838;" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{l:T 'Abrir no Explorer'}" AutomationProperties.Name="{l:T 'Abrir no Explorer'}"
+                                                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Folder.Target}"/>
+                                        <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="{l:T 'Trazer de volta'}" VerticalAlignment="Center"
+                                                Command="{Binding DataContext.BackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <c:BusyOverlay/>
+    </Grid>
+</UserControl>

@@ -30,6 +30,19 @@ public static partial class DiagnosticsExtra
             case "repair": task = RepairDiagnostics.RunAsync(args, sb); break;
             case "drivers": task = DriversDiagnostics.RunAsync(args, sb); break;
             case "diskbench": task = DiskBenchmarkDiagnostics.RunAsync(args, sb); break;
+            case "move-roundtrip":
+                // --diag move-roundtrip <pasta> <destino>: leva a pasta e traz de volta. Só para pastas de teste.
+                task = Task.Run(() =>
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    sb.AppendLine("recusa: " + (MoveFolderService.WhyNot(args[0]) ?? "nenhuma"));
+                    var m = MoveFolderService.Move(args[0], args[1], null, CancellationToken.None);
+                    sb.AppendLine("foi: " + Format.Bytes(m.Bytes) + " em " + sw.ElapsedMilliseconds + " ms, etapa " + m.Stage + ", atalho para " + new DirectoryInfo(args[0]).LinkTarget);
+                    sw.Restart();
+                    MoveFolderService.MoveBack(m, null, CancellationToken.None);
+                    sb.AppendLine("voltou em " + sw.ElapsedMilliseconds + " ms, atalho: " + (new DirectoryInfo(args[0]).LinkTarget ?? "não") + ", registro: " + MoveFolderService.Load().Count);
+                });
+                break;
             case "history": task = SpaceHistoryDiagnostics.RunAsync(args, sb); break;
             case "render": task = RenderDiagnostics.RunAsync(args, sb); break;
             case "orphans": task = Orphans(Diagnostics.Arg(args, 0), sb); break;
