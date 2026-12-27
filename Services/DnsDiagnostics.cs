@@ -7,6 +7,10 @@ public static class DnsDiagnostics
 {
     public static async Task RunAsync(StringBuilder sb)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var data = await ConnectionCheck.MeasureAsync(CancellationToken.None);
+        sb.AppendLine(data + " em " + sw.ElapsedMilliseconds + " ms");
+        sb.AppendLine("conclusão: " + ConnectionCheck.Judge(data).Title);
         var s = DnsService.Read();
         if (s is null) { sb.AppendLine("sem conexão"); return; }
         var providers = DnsService.Providers();

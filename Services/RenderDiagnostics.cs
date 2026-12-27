@@ -38,6 +38,7 @@ public static class RenderDiagnostics
                 foreach (var (c, gb) in clean.Categories.Zip([13.7, 0.002, 0, 2.3, 0, 11.1, 0.5, 3.9, 1.6, 7.6, 5.5])) sample.Items.Add(new(c.Name, c.Glyph, (long)(gb * 1e9), "", false));
                 clean.Result = ViewModels.CleanupSummary.Build(sample, TimeSpan.FromSeconds(165), (286_000_000_000, 1_000_000_000_000), (333_000_000_000, 1_000_000_000_000));
             }
+            if (args[5] == "conexao" && shell.Pages[page] is ViewModels.InternetViewModel web) web.Check.RunCommand.Execute(null);
             if (args[5].StartsWith("uso:") && shell.Pages[page] is ViewModels.SystemInfoViewModel pc) pc.Kind = Enum.Parse<UsageKind>(args[5][4..]);
             if (args[5].StartsWith("analisar:", StringComparison.Ordinal))
             {

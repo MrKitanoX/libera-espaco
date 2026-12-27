@@ -49,6 +49,7 @@ public sealed class InternetViewModel : PageViewModel
     public ListSort Sort { get; }
     /// <summary>Troca do servidor DNS.</summary>
     public DnsViewModel Dns { get; } = new();
+    public ConnectionCheckViewModel Check { get; } = new();
 
     protected override async Task OnFirstShowAsync()
     {

@@ -139,7 +139,7 @@ LiberaEspaco.exe --diag <módulo> [argumentos] --out resultado.txt  # diagnósti
 - O Windows só cria um ponto de restauração por 24 horas, por padrão.
 - O app só se conecta sozinho para consultar a última release no GitHub ao abrir. Desligue em Configurações >
   Atualizações e notificações. As outras conexões só acontecem quando você pede: baixar o instalador novo, procurar
-  atualizações pelo winget, comparar servidores DNS e testar a internet, que usa servidores da Cloudflare (ou do LibreSpeed) e pode gastar centenas de MB.
+  atualizações pelo winget, comparar servidores DNS, diagnosticar a conexão e testar a internet, que usa servidores da Cloudflare (ou do LibreSpeed) e pode gastar centenas de MB.
 - A Cloudflare limita testes seguidos da mesma rede. Se isso acontecer, o app usa um servidor do LibreSpeed no lugar e mostra qual foi.
 - O teste de velocidade do disco grava um arquivo temporário de até 1 GB e o apaga no fim.
 

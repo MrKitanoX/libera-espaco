@@ -140,7 +140,7 @@
  "Organiza o menu do botão direito e revisa extensões dos navegadores.": "Tidies the right-click menu and reviews browser extensions.",
  "Reúne as ferramentas do próprio Windows para verificar e corrigir o sistema.": "Brings together Windows' own tools to check and fix the system.",
  "Sem anúncios, sem telemetria e sem coleta de dados.": "No ads, no telemetry and no data collection.",
- "Só usa a internet em três casos: consultar nova versão no GitHub (dá para desligar em Configurações), procurar e baixar atualizações pelo winget na página Atualizações, e testar a velocidade (Cloudflare ou LibreSpeed) e comparar servidores DNS quando você clica.": "It only uses the internet in three cases: checking GitHub for a new version (you can turn this off in Settings), finding and downloading updates through winget on the Updates page, and testing your speed (Cloudflare or LibreSpeed) and comparing DNS servers when you click.",
+ "Só usa a internet em três casos: consultar nova versão no GitHub (dá para desligar em Configurações), procurar e baixar atualizações pelo winget na página Atualizações, e, só quando você clica, testar a velocidade (Cloudflare ou LibreSpeed), diagnosticar a conexão e comparar servidores DNS.": "It only uses the internet in three cases: checking GitHub for a new version (you can turn this off in Settings), finding and downloading updates through winget on the Updates page, and, only when you click, testing speed (Cloudflare or LibreSpeed), diagnosing the connection, and comparing DNS servers.",
  "novidades": "what's new",
  "Atualizar {0}": "Update {0}",
  "Atualizando…": "Updating…",
