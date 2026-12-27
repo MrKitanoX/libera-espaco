@@ -51,6 +51,9 @@ public sealed record DiskAlert(string Name, string Reason, DiskState State);
 /// <summary>Consolida as fontes e decide o estado. Regras conservadoras: sem indício claro, não alarma.</summary>
 public static class DiskHealthRules
 {
+    /// <summary>A partir daqui o disco está quente: limite informado por ele ou, na falta, o usual do tipo.</summary>
+    public static int TemperatureLimit(DiskHealth d) => d.TemperatureInfo?.Warning ?? d.Kind switch { DiskKind.Nvme => 80, DiskKind.HardDisk => 60, _ => 70 };
+
     /// <summary>Poucos setores realocados são normais em discos usados.</summary>
     public const long ReallocatedLimit = 10;
     public const int LifeUsedLimit = 90;
@@ -209,8 +212,7 @@ public static class DiskHealthRules
         if (d.MediaErrors > 0)
             attention.Add(L.P(d.MediaErrors.Value, "O disco registrou {0} erro que não conseguiu corrigir.", "O disco registrou {0} erros que não conseguiu corrigir."));
 
-        var limit = d.TemperatureInfo?.Warning ?? d.Kind switch { DiskKind.Nvme => 80, DiskKind.HardDisk => 60, _ => 70 };
-        if (d.Temperature >= limit) attention.Add(L.F("Está quente: {0} °C.", d.Temperature));
+        if (d.Temperature >= TemperatureLimit(d)) attention.Add(L.F("Está quente: {0} °C.", d.Temperature));
         else if (d.Nvme is { } hot && (hot.CriticalWarning & 0x02) != 0) attention.Add(L.T("A temperatura está fora da faixa do fabricante."));
 
         if (critical.Count > 0) (d.State, d.Reasons) = (DiskState.Critical, [.. critical, .. attention]);

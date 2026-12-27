@@ -23,9 +23,7 @@ public sealed class UpdatesViewModel : PageViewModel
         }, () => !IsBusy);
         UpdateSelectedCommand = new RelayCommand(() => _ = UpdateAsync(Items.Where(i => i.IsSelected && !i.Done).ToList()), () => !IsBusy && Items.Any(i => i.IsSelected && !i.Done));
         UpdateOneCommand = new RelayCommand(p => { if (p is UpdateItem i) _ = UpdateAsync([i]); }, p => p is UpdateItem i && !i.Done && !IsBusy);
-        SelectAllCommand = new RelayCommand(() => { foreach (var i in Items.Where(i => !i.Done)) i.IsSelected = true; });
-        SelectNoneCommand = new RelayCommand(() => { foreach (var i in Items) i.IsSelected = false; });
-        GoogleCommand = new RelayCommand(p => { if (p is UpdateItem i) ProcessUtil.GoogleSearch(i.Name + " " + i.Available + " novidades"); });
+        GoogleCommand = new RelayCommand(p => { if (p is UpdateItem i) ProcessUtil.GoogleSearch(i.Name + " " + i.Available + " " + L.T("novidades")); });
         InstallWingetCommand = new RelayCommand(() => ProcessUtil.OpenUrl("ms-windows-store://pdp/?productid=9NBLGGH4NNS1"));
     }
 
@@ -33,16 +31,63 @@ public sealed class UpdatesViewModel : PageViewModel
 
     public ObservableCollection<UpdateItem> Items { get; } = [];
     public RelayCommand CheckCommand { get; }
+    /// <summary>F5 procura de novo.</summary>
+    public RelayCommand RefreshCommand => CheckCommand;
     public RelayCommand AcceptAndCheckCommand { get; }
     public RelayCommand UpdateSelectedCommand { get; }
     public RelayCommand UpdateOneCommand { get; }
-    public RelayCommand SelectAllCommand { get; }
-    public RelayCommand SelectNoneCommand { get; }
     public RelayCommand GoogleCommand { get; }
     public RelayCommand InstallWingetCommand { get; }
 
+    /// <summary>Caixa do cabeçalho: true = todos marcados, false = nenhum, null = alguns. O WPF manda false ao clicar numa caixa parcial.</summary>
+    public bool? AllSelected
+    {
+        get
+        {
+            var pending = Items.Where(i => !i.Done).ToList();
+            var n = pending.Count(i => i.IsSelected);
+            return n == 0 ? false : n == pending.Count ? true : null;
+        }
+        set
+        {
+            var select = AllSelected != true;
+            foreach (var i in Items.Where(i => !i.Done).ToList()) i.IsSelected = select;
+            UpdateSelection();
+        }
+    }
+
+    public bool HasItems => Items.Count > 0;
+
+    private bool _isUpToDate;
+    /// <summary>A última consulta terminou bem e não achou nada para atualizar.</summary>
+    public bool IsUpToDate { get => _isUpToDate; private set => Set(ref _isUpToDate, value); }
+
+    private string _error = "";
+    public string Error { get => _error; private set => Set(ref _error, value); }
+
+    public string UpdateSelectedText
+    {
+        get
+        {
+            var n = Items.Count(i => i.IsSelected && !i.Done);
+            return n == 0 ? L.T("Atualizar selecionados") : L.F("Atualizar {0}", n);
+        }
+    }
+
+    private void UpdateSelection()
+    {
+        OnPropertyChanged(nameof(AllSelected));
+        OnPropertyChanged(nameof(UpdateSelectedText));
+        RelayCommand.Refresh();
+    }
+
     private bool _includeUnknown;
-    public bool IncludeUnknown { get => _includeUnknown; set => Set(ref _includeUnknown, value); }
+    public bool IncludeUnknown
+    {
+        get => _includeUnknown;
+        // a opção muda o que o winget lista: procura de novo na hora
+        set { if (Set(ref _includeUnknown, value) && !IsBusy) _ = CheckAsync(false); }
+    }
 
     private bool _wingetMissing;
     public bool WingetMissing { get => _wingetMissing; private set => Set(ref _wingetMissing, value); }
@@ -61,14 +106,22 @@ public sealed class UpdatesViewModel : PageViewModel
             WingetMissing = r.WingetMissing;
             NeedsAgreement = r.NeedsAgreement;
             Items.Clear();
-            foreach (var i in r.Items) Items.Add(i);
+            foreach (var i in r.Items)
+            {
+                i.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(UpdateItem.IsSelected) or nameof(UpdateItem.Done)) UpdateSelection(); };
+                Items.Add(i);
+            }
+            Error = r.Error;
+            IsUpToDate = !r.WingetMissing && !r.NeedsAgreement && r.Error.Length == 0 && Items.Count == 0;
+            OnPropertyChanged(nameof(HasItems));
+            UpdateSelection();
             Summary = r.WingetMissing ? L.T("O winget (Instalador de Aplicativo) não está instalado.")
                 : r.NeedsAgreement ? L.T("O winget precisa que você aceite os termos das fontes de pacotes.")
                 : r.Error.Length > 0 ? L.T("Erro do winget: ") + r.Error
                 : Items.Count == 0 ? L.T("Tudo em dia: nenhum programa com atualização pelo winget.")
                 : Items.Count + (Items.Count == 1 ? L.T(" programa com atualização disponível.") : L.T(" programas com atualização disponível."));
             Status(Summary);
-        });
+        }, readOnly: true);
     }
 
     private async Task UpdateAsync(List<UpdateItem> items)
@@ -77,9 +130,9 @@ public sealed class UpdatesViewModel : PageViewModel
         var msg = L.T("Atualizar ") + items.Count + (items.Count == 1 ? L.T(" programa") : L.T(" programas")) + L.T(" pelo winget?\n\n") +
                   string.Join("\n", items.Take(10).Select(i => "• " + i.Name + "  " + i.VersionText)) + (items.Count > 10 ? "\n…" : "") +
                   L.T("\n\nCada instalador roda em modo silencioso. Ao continuar, você aceita os termos de licença desses pacotes. Feche os programas antes de atualizar.");
-        if (!ConfirmDialog.Ask("updates.upgrade", L.T("Atualizar programas"), msg, "Atualizar")) return;
+        if (!ConfirmDialog.Ask("updates.upgrade", L.T("Atualizar programas"), msg, L.T("Atualizar"))) return;
 
-        await RunBusyAsync("Atualizando…", async ct =>
+        await RunBusyAsync(L.T("Atualizando…"), async ct =>
         {
             int ok = 0, n = 0;
             foreach (var item in items)
@@ -89,9 +142,17 @@ public sealed class UpdatesViewModel : PageViewModel
                 Progress = (n - 1) * 100.0 / items.Count;
                 BusyText = L.T("Atualizando ") + item.Name + " (" + n + L.T(" de ") + items.Count + ")…";
                 item.IsRunning = true;
-                item.Status = "Atualizando…";
-                var (success, message) = await UpdatesService.UpgradeAsync(item, line => Ui(() => item.Status = line), ct);
-                item.IsRunning = false;
+                item.Status = L.T("Atualizando…");
+                bool success;
+                string message;
+                try { (success, message) = await UpdatesService.UpgradeAsync(item, line => Ui(() => { if (item.IsRunning) item.Status = line; }), ct); }
+                catch (OperationCanceledException)
+                {
+                    item.Failed = true;
+                    item.Status = L.T("Interrompido: confira se o programa ainda abre");
+                    throw;
+                }
+                finally { item.IsRunning = false; }
                 item.Status = message;
                 item.Failed = !success;
                 item.Done = success;
@@ -119,17 +180,18 @@ public sealed class ExtrasViewModel : PageViewModel
         ToggleMenuCommand = new RelayCommand(p => ToggleMenu(p as ContextMenuItem), p => p is ContextMenuItem i && i.CanToggle);
         RestartExplorerCommand = new RelayCommand(() =>
         {
-            if (ConfirmDialog.Ask("extras.restart-explorer", L.T("Reiniciar o Explorer"), L.T("A barra de tarefas e as janelas de pastas vão fechar e reabrir em alguns segundos. Os programas abertos não são afetados."), "Reiniciar"))
-                _ = Task.Run(ContextMenuService.RestartExplorer);
+            if (ConfirmDialog.Ask("extras.restart-explorer", L.T("Reiniciar o Explorer"), L.T("A barra de tarefas e as janelas de pastas vão fechar e reabrir em alguns segundos. Os programas abertos não são afetados."), L.T("Reiniciar")))
+                _ = RestartExplorerAsync();
         });
         OpenManagerCommand = new RelayCommand(p => { if (p is BrowserExtension e) BrowserExtensionsService.OpenManager(e); });
-        GoogleMenuCommand = new RelayCommand(p => { if (p is ContextMenuItem i) ProcessUtil.GoogleSearch("\"" + i.Name + "\" menu de contexto " + i.PublisherText); });
-        GoogleExtensionCommand = new RelayCommand(p => { if (p is BrowserExtension e) ProcessUtil.GoogleSearch("\"" + e.Name + "\" extensão " + e.Browser + " é segura"); });
+        GoogleMenuCommand = new RelayCommand(p => { if (p is ContextMenuItem i) ProcessUtil.GoogleSearch("\"" + i.Name + "\" " + L.T("menu de contexto") + " " + i.PublisherText); });
+        GoogleExtensionCommand = new RelayCommand(p => { if (p is BrowserExtension e) ProcessUtil.GoogleSearch("\"" + e.Name + "\" " + L.F("extensão {0} é segura", e.Browser)); });
         OpenMenuKeyCommand = new RelayCommand(p =>
         {
             if (p is not ContextMenuItem i) return;
             if (i.Type == "verb" && i.Keys.Count > 0) ProcessUtil.OpenRegistryKey(i.Keys[0]);
             else if (File.Exists(i.FilePath)) ProcessUtil.OpenFolder(i.FilePath);
+            else if (i.Clsid.Length > 0) ProcessUtil.OpenRegistryKey(@"HKEY_CLASSES_ROOT\CLSID\" + i.Clsid);
         });
         ClearSearchCommand = new RelayCommand(() => SearchText = "");
     }
@@ -155,10 +217,46 @@ public sealed class ExtrasViewModel : PageViewModel
     public bool ShowExtensions { get => !ShowMenu; set => ShowMenu = !value; }
 
     private bool _showMicrosoft;
-    public bool ShowMicrosoft { get => _showMicrosoft; set { if (Set(ref _showMicrosoft, value)) MenuView.Refresh(); } }
+    public bool ShowMicrosoft { get => _showMicrosoft; set { if (Set(ref _showMicrosoft, value)) RefreshViews(); } }
 
     private string _searchText = "";
-    public string SearchText { get => _searchText; set { if (Set(ref _searchText, value)) { MenuView.Refresh(); ExtensionsView.Refresh(); } } }
+    public string SearchText { get => _searchText; set { if (Set(ref _searchText, value)) RefreshViews(); } }
+
+    private bool _isMenuEmpty, _isExtEmpty;
+    public bool IsMenuEmpty { get => _isMenuEmpty; private set => Set(ref _isMenuEmpty, value); }
+    public bool IsExtEmpty { get => _isExtEmpty; private set => Set(ref _isExtEmpty, value); }
+
+    private void RefreshViews()
+    {
+        MenuView.Refresh();
+        ExtensionsView.Refresh();
+        IsMenuEmpty = MenuView.IsEmpty;
+        IsExtEmpty = ExtensionsView.IsEmpty;
+        UpdateMenuSummary();
+    }
+
+    private void UpdateMenuSummary()
+    {
+        var third = MenuItems.Where(i => !i.IsMicrosoft).ToList();
+        var hidden = third.Count(i => !i.IsEnabled);
+        MenuSummary = L.P(third.Count, "{0} item de outros programas", "{0} itens de outros programas") +
+                      (hidden > 0 ? " • " + L.P(hidden, "{0} oculto", "{0} ocultos") : "") +
+                      (ShowMicrosoft ? " • " + L.F("{0} do Windows", MenuItems.Count - third.Count) : "");
+    }
+
+    private async Task RestartExplorerAsync()
+    {
+        try
+        {
+            await Task.Run(ContextMenuService.RestartExplorer);
+            ExplorerRestartSuggested = false;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao reiniciar o Explorer", ex);
+            Status(L.T("Erro: ") + ex.Message);
+        }
+    }
 
     private bool Matches(string blob) => SearchText.Length == 0 || SearchText.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).All(blob.Contains);
 
@@ -182,15 +280,13 @@ public sealed class ExtrasViewModel : PageViewModel
             foreach (var i in menuTask.Result) MenuItems.Add(i);
             Extensions.Clear();
             foreach (var e in extTask.Result) Extensions.Add(e);
-            var third = MenuItems.Count(i => !i.IsMicrosoft);
-            MenuSummary = third + L.T(" itens de outros programas") + (MenuItems.Count > third ? " • " + (MenuItems.Count - third) + L.T(" do Windows (ocultos na lista)") : "") +
-                          " • " + MenuItems.Count(i => !i.IsEnabled) + L.T(" ocultados");
+            RefreshViews();
             var risky = Extensions.Count(e => e.HasRisk && !e.FromStore);
             var browsers = Extensions.Select(e => e.Browser).Distinct().Count();
             ExtSummary = Extensions.Count + (Extensions.Count == 1 ? L.T(" extensão em ") : L.T(" extensões em ")) + browsers + (browsers == 1 ? L.T(" navegador") : L.T(" navegadores")) +
                          (risky > 0 ? " • " + risky + L.T(" fora da loja com permissões amplas") : "");
             Status(L.T("Menu de contexto: ") + MenuSummary + L.T(". Extensões: ") + ExtSummary + ".");
-        });
+        }, readOnly: true);
     }
 
     private void ToggleMenu(ContextMenuItem? item)
@@ -199,9 +295,9 @@ public sealed class ExtrasViewModel : PageViewModel
         var target = !item.IsEnabled;
         var ok = target
             ? ConfirmDialog.Ask("extras.menu-show", L.T("Mostrar no menu de contexto"),
-                L.T("Voltar a mostrar \"") + item.Name + L.T("\" no menu do botão direito?"), "Mostrar")
+                L.T("Voltar a mostrar \"") + item.Name + L.T("\" no menu do botão direito?"), L.T("Mostrar"))
             : ConfirmDialog.Ask("extras.menu-hide", L.T("Ocultar do menu de contexto"),
-                L.T("Ocultar \"") + item.Name + L.T("\" do menu do botão direito?\n\nO programa continua instalado; só a opção some do menu. Dá para reativar aqui a qualquer momento."), "Ocultar");
+                L.T("Ocultar \"") + item.Name + L.T("\" do menu do botão direito?\n\nO programa continua instalado; só a opção some do menu. Dá para reativar aqui a qualquer momento."), L.T("Ocultar"));
         if (!ok) { item.Resync(); return; }
         var error = ContextMenuService.SetEnabled(item, target);
         if (error is null)
@@ -210,6 +306,7 @@ public sealed class ExtrasViewModel : PageViewModel
             item.Failed = false;
             item.Status = target ? L.T("Volta a aparecer") : L.T("Oculto do menu");
             ExplorerRestartSuggested = true;
+            UpdateMenuSummary();
             Log.Info("Menu de contexto: " + item.Name + (target ? " reativado" : " ocultado"));
             Status(item.Name + (target ? L.T(" volta a aparecer no menu.") : L.T(" foi ocultado do menu.")) + L.T(" Reinicie o Explorer para ver a mudança."));
         }
@@ -247,9 +344,10 @@ public sealed class BackupsViewModel : PageViewModel
         get => _selectedSession;
         set
         {
+            var old = _selectedSession;
             if (!Set(ref _selectedSession, value)) return;
-            if (value is not null)
-                foreach (var i in value.Items) i.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BackupItemVm.IsSelected)) RelayCommand.Refresh(); };
+            if (old is not null) foreach (var i in old.Items) i.PropertyChanged -= OnItemChanged;
+            if (value is not null) foreach (var i in value.Items) i.PropertyChanged += OnItemChanged;
             RelayCommand.Refresh();
         }
     }
@@ -263,13 +361,43 @@ public sealed class BackupsViewModel : PageViewModel
     public RelayCommand OpenRecycleBinCommand { get; }
 
     public string Folder => Log.BackupDirectory;
+    public bool HasSessions => Sessions.Count > 0;
 
-    public void Load()
+    private bool _isEmpty;
+    /// <summary>Leitura concluída sem nenhum backup.</summary>
+    public bool IsEmpty { get => _isEmpty; private set => Set(ref _isEmpty, value); }
+
+    private static void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {
-        var keep = SelectedSession?.Folder;
-        Sessions.Clear();
-        foreach (var s in BackupService.LoadSessions()) Sessions.Add(s);
-        SelectedSession = Sessions.FirstOrDefault(s => s.Folder == keep) ?? Sessions.FirstOrDefault();
+        if (e.PropertyName == nameof(BackupItemVm.IsSelected)) RelayCommand.Refresh();
+    }
+
+    private bool _isReading;
+
+    public void Load() => _ = SafeAsync(LoadAsync);
+
+    private async Task LoadAsync()
+    {
+        // durante uma restauração a lista na tela não pode ser trocada
+        if (IsBusy || _isReading) return;
+        _isReading = true;
+        try
+        {
+            var sessions = await Task.Run(BackupService.LoadSessions);
+            if (IsBusy) return;
+            var keep = SelectedSession?.Folder;
+            Sessions.Clear();
+            foreach (var s in sessions) Sessions.Add(s);
+            SelectedSession = Sessions.FirstOrDefault(s => s.Folder == keep) ?? Sessions.FirstOrDefault();
+            UpdateEmpty();
+        }
+        finally { _isReading = false; }
+    }
+
+    private void UpdateEmpty()
+    {
+        IsEmpty = Sessions.Count == 0;
+        OnPropertyChanged(nameof(HasSessions));
     }
 
     private async Task RestoreAsync()
@@ -283,8 +411,8 @@ public sealed class BackupsViewModel : PageViewModel
                   string.Join("\n", items.Take(8).Select(i => "• " + i.Title)) + (items.Count > 8 ? "\n…" : "") +
                   (hinted > 0 ? L.T("\n\nAtenção: ") + hinted + L.T(" itens têm aviso (por exemplo, a pasta do programa não existe mais).") : "") +
                   L.T("\n\nChaves de registro voltam a existir como estavam antes da remoção.");
-        if (!ConfirmDialog.Ask("backups.restore", L.T("Restaurar backup"), msg, "Restaurar")) return;
-        await RunBusyAsync("Restaurando…", ct => Task.Run(() =>
+        if (!ConfirmDialog.Ask("backups.restore", L.T("Restaurar backup"), msg, L.T("Restaurar"))) return;
+        await RunBusyAsync(L.T("Restaurando…"), ct => Task.Run(() =>
         {
             int ok = 0;
             foreach (var i in items)
@@ -308,14 +436,20 @@ public sealed class BackupsViewModel : PageViewModel
     {
         var s = SelectedSession;
         if (s is null) return;
-        if (!ConfirmDialog.Ask("backups.delete", L.T("Excluir backup"), L.T("Excluir o backup de \"") + s.App + L.T("\" de ") + s.DateText + L.T("?\n\nDepois disso não será mais possível restaurar esses itens."), "Excluir", danger: true)) return;
+        if (!ConfirmDialog.Ask("backups.delete", L.T("Excluir backup"), L.T("Excluir o backup de \"") + s.App + L.T("\" de ") + s.DateText + L.T("?\n\nDepois disso não será mais possível restaurar esses itens."), L.T("Excluir"), danger: true)) return;
         try
         {
             BackupService.DeleteSession(s);
             Sessions.Remove(s);
             SelectedSession = Sessions.FirstOrDefault();
+            UpdateEmpty();
         }
-        catch (Exception ex) { ConfirmDialog.Show(Owner, "Erro", ex.Message, "OK", info: true); }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao excluir backup", ex);
+            ConfirmDialog.Show(Owner, L.T("Erro"), ex.Message, "OK", info: true);
+            Load();
+        }
     }
 }
 
@@ -418,7 +552,8 @@ public sealed class ShellViewModel : ObservableObject
     /// <summary>"Página: o que está fazendo" de cada trabalho que não deveria ser interrompido.</summary>
     public IReadOnlyList<string> UnfinishedWork => Nav.All
         .Where(i => Pages.TryGetValue(i.Key, out var p) && p is PageViewModel { WarnBeforeClosing: true })
-        .Select(i => i.Title + (((PageViewModel)Pages[i.Key]).BusyText is { Length: > 0 } text ? ": " + text.Split('\n')[0] : "")).ToList();
+        .Select(i => i.Title + (((PageViewModel)Pages[i.Key]).BusyText is { Length: > 0 } text ? ": " + text.Split('\n')[0] : ""))
+        .Concat(Programs.WarnBeforeClosing ? [L.T("Programas") + ": " + Programs.BusyTitle] : []).ToList();
 
     private string _currentKey = "";
     public string CurrentKey

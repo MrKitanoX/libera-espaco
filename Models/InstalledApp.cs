@@ -61,7 +61,7 @@ public sealed class InstalledApp : ObservableObject
 
     public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
     public string SizeText => EstimatedSizeBytes > 0 ? Format.Bytes(EstimatedSizeBytes) : "—";
-    public string DateText => InstallDate?.ToString("dd/MM/yyyy") ?? "—";
+    public string DateText => InstallDate?.ToString(L.T("dd/MM/yyyy")) ?? "—";
     public string KindText => Kind == AppKind.StoreApp ? L.T("Microsoft Store") : (Is64Bit ? L.T("Programa (64 bits)") : L.T("Programa (32 bits)"));
     public string ScopeText => Scope == AppScope.Machine ? L.T("Todos os usuários") : L.T("Usuário atual");
     public string PublisherText => string.IsNullOrWhiteSpace(Publisher) ? L.T("Fabricante desconhecido") : Publisher;

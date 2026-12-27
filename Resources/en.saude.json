@@ -75,5 +75,6 @@
  "Atual": "Current",
  "Pior": "Worst",
  "Limite": "Threshold",
- "Valor bruto": "Raw value"
+ "Valor bruto": "Raw value",
+ "{0} °C. O arco completo é {1} °C, quando o disco já está quente demais.": "{0} °C. A full arc is {1} °C, when the drive is already too hot."
 }

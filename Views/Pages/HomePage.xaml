@@ -57,17 +57,17 @@
                     <ItemsControl ItemsSource="{Binding Drives}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="0,0,0,24">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Title}" FontSize="13" Margin="0,0,12,0"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding FreeText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <ProgressBar x:Name="Bar" Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Margin="0,8,0,0" ToolTip="{Binding PercentText}"
+                                <Grid Margin="0,0,0,26">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <c:RingGauge x:Name="Ring" Style="{StaticResource Ring}" Width="76" Height="76" Thickness="6" VerticalAlignment="Top" Margin="0,0,20,0"
+                                                 Value="{Binding UsedPercent, Mode=OneWay}" Text="{Binding PercentText, Mode=OneWay}" ToolTip="{l:T 'Espaço usado'}"
                                                  AutomationProperties.Name="{Binding Title}"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding FreeText}" Style="{StaticResource Dim}" FontSize="12" Margin="0,3,0,0"/>
                                     <c:SparklineControl x:Name="Chart" Height="76" Margin="0,12,0,0" Samples="{Binding History}"
                                                         Stroke="{StaticResource AccentBrush}" Surface="{StaticResource BgBrush}" Axis="{StaticResource HoverBorderBrush}" Text="{StaticResource TextDimBrush}"
                                                         AutomationProperties.Name="{Binding HistoryName}" Visibility="{Binding HasHistory, Converter={StaticResource BoolToVis}}"/>
@@ -75,9 +75,10 @@
                                     <TextBlock Text="{Binding ForecastText}" FontSize="12" Foreground="{StaticResource WarnBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"
                                                Visibility="{Binding ForecastText, Converter={StaticResource EmptyToVis}}"/>
                                 </StackPanel>
+                                </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsLow}" Value="True">
-                                        <Setter TargetName="Bar" Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                                        <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource DangerBrush}"/>
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

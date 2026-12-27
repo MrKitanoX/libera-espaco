@@ -281,14 +281,14 @@ public static class BrowserExtensionsService
         ["webRequest"] = L.T("intercepta o tráfego"),
         ["webRequestBlocking"] = L.T("intercepta o tráfego"),
         ["declarativeNetRequest"] = L.T("bloqueia ou redireciona requisições"),
-        ["proxy"] = "controla o proxy",
+        ["proxy"] = L.T("controla o proxy"),
         ["debugger"] = L.T("acesso de depuração"),
-        ["nativeMessaging"] = "conversa com programas do PC",
+        ["nativeMessaging"] = L.T("conversa com programas do PC"),
         ["management"] = L.T("gerencia outras extensões"),
-        ["cookies"] = "acessa cookies",
+        ["cookies"] = L.T("acessa cookies"),
         ["history"] = L.T("lê o histórico"),
         ["clipboardRead"] = L.T("lê a área de transferência"),
-        ["downloads"] = "gerencia downloads",
+        ["downloads"] = L.T("gerencia downloads"),
         ["privacy"] = L.T("altera configurações de privacidade"),
     };
 
@@ -393,7 +393,7 @@ public static class BrowserExtensionsService
                 7 or 9 => L.T("Instalada por política"),
                 8 => L.T("Carregada pela linha de comando"),
                 _ => updateUrl.Contains("clients2.google.com", StringComparison.OrdinalIgnoreCase) ? "Chrome Web Store"
-                    : updateUrl.Contains("edge.microsoft.com", StringComparison.OrdinalIgnoreCase) ? "Loja do Edge"
+                    : updateUrl.Contains("edge.microsoft.com", StringComparison.OrdinalIgnoreCase) ? L.T("Loja do Edge")
                     : updateUrl.Contains("opera.com", StringComparison.OrdinalIgnoreCase) ? "Loja do Opera"
                     : L.T("Fora da loja")
             };

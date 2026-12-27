@@ -65,25 +65,30 @@ public sealed class AboutViewModel : ObservableObject
             return (v.Build >= 22000 ? L.T("Windows 11") : L.T("Windows 10")) + L.T(" (compilação ") + v.Build + ")";
         }
     }
-    public string ModeText => Log.IsPortable ? "Portable: dados em .\\data ao lado do programa" : "Instalado: dados em %LOCALAPPDATA%\\LiberaEspaco";
-    public string ElevationText => MainViewModel.IsElevated ? L.T("Executando como administrador") : L.T("Sem privilégios de administrador");
+    public string ModeText => Log.IsPortable ? L.T("Portátil") : L.T("Instalado");
+    public string ElevationText => MainViewModel.IsElevated ? L.T("Administrador") : L.T("Usuário comum");
     public string DataFolder => Log.DataRoot;
 
     public IReadOnlyList<AboutFeature> Features { get; } =
     [
-        new() { Glyph = "", Title = L.T("Desinstalação completa"), Text = L.T("Roda o desinstalador oficial e procura o que ficou em pastas, AppData, registro, serviços, tarefas e PATH.") },
-        new() { Glyph = "", Title = "Sobras antigas", Text = L.T("Encontra pastas de programas já desinstalados e atalhos quebrados.") },
-        new() { Glyph = "", Title = L.T("Liberar espaço"), Text = L.T("Temporários, caches, privacidade dos navegadores e componentes do Windows, com limpeza agendada.") },
-        new() { Glyph = "", Title = "Disco, arquivos grandes e duplicados", Text = L.T("Mostra o que ocupa espaço e encontra arquivos esquecidos ou repetidos.") },
-        new() { Glyph = "", Title = L.T("Inicialização"), Text = "Controla o que abre com o Windows, do mesmo jeito que o Gerenciador de Tarefas." },
-        new() { Glyph = "", Title = L.T("Atualizações"), Text = "Atualiza seus programas pelo winget, o gerenciador oficial da Microsoft." },
-        new() { Glyph = "", Title = L.T("Menu e extensões"), Text = L.T("Organiza o menu do botão direito e revisa as extensões dos navegadores.") },
-        new() { Glyph = "", Title = "Backups", Text = L.T("Tudo que é removido vai para a Lixeira ou ganha backup, e pode ser restaurado.") },
+        new() { Glyph = "\uE71D", Title = L.T("Programas"), Text = L.T("Desinstala um ou vários e procura o que ficou em pastas, registro, serviços e tarefas.") },
+        new() { Glyph = "\uEA99", Title = L.T("Liberar espaço"), Text = L.T("Apaga temporários e caches, na hora ou com limpeza agendada.") },
+        new() { Glyph = "\uE7C1", Title = L.T("Sobras antigas"), Text = L.T("Encontra pastas de programas já desinstalados e atalhos quebrados.") },
+        new() { Glyph = "\uE950", Title = L.T("Drivers antigos"), Text = L.T("Lista versões antigas de drivers que o Windows ainda guarda.") },
+        new() { Glyph = "\uEB05", Title = L.T("Disco e arquivos"), Text = L.T("Mostra o que ocupa espaço e acha arquivos grandes ou repetidos.") },
+        new() { Glyph = "\uE977", Title = L.T("Meu computador"), Text = L.T("Reúne processador, memória, placa de vídeo e Windows em um só lugar.") },
+        new() { Glyph = "\uEDA2", Title = L.T("Saúde dos discos"), Text = L.T("Mostra o estado de cada disco e testa a velocidade de leitura e gravação.") },
+        new() { Glyph = "\uE774", Title = L.T("Internet"), Text = L.T("Testa a velocidade da conexão quando você pede.") },
+        new() { Glyph = "\uE7E8", Title = L.T("Inicialização"), Text = L.T("Controla o que abre junto com o Windows.") },
+        new() { Glyph = "\uE895", Title = L.T("Atualizações"), Text = L.T("Atualiza seus programas pelo winget, da Microsoft.") },
+        new() { Glyph = "\uEA86", Title = L.T("Menu e extensões"), Text = L.T("Organiza o menu do botão direito e revisa extensões dos navegadores.") },
+        new() { Glyph = "\uE90F", Title = L.T("Reparo do Windows"), Text = L.T("Reúne as ferramentas do próprio Windows para verificar e corrigir o sistema.") },
     ];
 
     public IReadOnlyList<string> Principles { get; } =
     [
-        L.T("Sem anúncios, sem telemetria e sem coleta de dados: nenhuma informação sua sai do computador. A única conexão automática é a consulta de nova versão no GitHub, que pode ser desligada em Configurações."),
+        L.T("Sem anúncios, sem telemetria e sem coleta de dados."),
+        L.T("Só usa a internet em três casos: consultar nova versão no GitHub (dá para desligar em Configurações), procurar e baixar atualizações pelo winget na página Atualizações, e medir a velocidade pela Cloudflare quando você clica em testar."),
         L.T("Nunca remove o que pertence a outro programa instalado."),
         L.T("Itens de confiança baixa vêm desmarcados: você sempre revisa antes."),
         L.T("Código aberto: qualquer pessoa pode conferir o que o programa faz."),

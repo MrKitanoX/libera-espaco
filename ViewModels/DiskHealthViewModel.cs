@@ -27,10 +27,17 @@ public sealed class DiskCard(DiskHealth disk) : ObservableObject
     public bool HasNumbers => disk.LifeLeft is not null || disk.Temperature is not null || disk.PowerOnHours is not null || disk.BytesWritten is not null;
     public bool ShowPlainReason => !HasNumbers && !NeedsBackup;
     public bool HasLife => disk.LifeLeft is not null;
-    public double LifeValue => disk.LifeLeft ?? 0;
-    public string LifeText => disk.LifeLeft is { } l ? l + "%" : DiskHealthService.NotReported;
-    /// <summary>Temperatura, tempo ligado e total gravado (a vida útil tem destaque próprio).</summary>
-    public IReadOnlyList<KeyValuePair<string, string>> Main { get; } = DiskHealthService.MainRows(disk).Skip(1).ToList();
+    // sem dado, o anel fica vazio com um traço no meio
+    public double LifeValue => disk.LifeLeft ?? double.NaN;
+    public string LifeText => disk.LifeLeft is { } l ? l + "%" : "–";
+    public string? LifeTip => HasLife ? null : DiskHealthService.NotReported;
+    public double TemperatureValue => disk.Temperature ?? double.NaN;
+    public double TemperatureLimit => DiskHealthRules.TemperatureLimit(disk);
+    public string TemperatureText => disk.Temperature is { } t ? t + "°" : "–";
+    public string TemperatureTip => disk.Temperature is { } t ? L.F("{0} °C. O arco completo é {1} °C, quando o disco já está quente demais.", t, TemperatureLimit) : DiskHealthService.NotReported;
+    public bool IsHot => disk.Temperature >= TemperatureLimit;
+    /// <summary>Tempo ligado e total gravado (vida útil e temperatura têm medidor próprio).</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Main { get; } = DiskHealthService.MainRows(disk).Skip(2).ToList();
     public IReadOnlyList<KeyValuePair<string, string>> Details { get; } = DiskHealthService.DetailRows(disk);
     public IReadOnlyList<SmartAttribute> Attributes => disk.Smart;
     public bool HasAttributes => disk.Smart.Count > 0;

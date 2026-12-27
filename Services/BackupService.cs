@@ -247,13 +247,13 @@ public static class BackupService
                     if (!File.Exists(item.FullFile)) return (false, L.T("arquivo de backup não encontrado"));
                     var (code, output) = ProcessUtil.Run("reg.exe", "import \"" + item.FullFile + "\"", 60000);
                     if (code != 0) return (false, Clean(output, "reg import retornou " + code));
-                    return (true, e.Kind == BackupKinds.Service ? L.T("Restaurado (o serviço volta a funcionar após reiniciar)") : "Restaurado");
+                    return (true, e.Kind == BackupKinds.Service ? L.T("Restaurado (o serviço volta a funcionar após reiniciar)") : L.T("Restaurado"));
                 }
                 case BackupKinds.Task:
                 {
                     if (!File.Exists(item.FullFile)) return (false, L.T("arquivo de backup não encontrado"));
                     var (code, output) = ProcessUtil.Run("schtasks.exe", "/Create /TN \"" + e.Target + "\" /XML \"" + item.FullFile + "\" /F", 60000);
-                    return code == 0 ? (true, "Restaurada") : (false, Clean(output, "schtasks retornou " + code));
+                    return code == 0 ? (true, L.T("Restaurada")) : (false, Clean(output, "schtasks retornou " + code));
                 }
                 case BackupKinds.Recycled:
                     return UndeleteFromRecycleBin(e.Target);

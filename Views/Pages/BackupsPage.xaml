@@ -1,124 +1,111 @@
-﻿<UserControl x:Class="LiberaEspaco.Views.Pages.BackupsPage"
+<UserControl x:Class="LiberaEspaco.Views.Pages.BackupsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LiberaEspaco;component/Views/Controls/PageParts.xaml"/>
+    </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="360"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        <Grid Margin="24,10,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.ColumnSpan="2" Margin="20,6,20,10">
-            <TextBlock Text="{l:T 'Backups e restauração'}" Style="{StaticResource PageTitle}"/>
-            <TextBlock Style="{StaticResource PageSubtitle}"
-                       Text="{l:T 'Tudo o que o LiberaEspaço remove fica registrado aqui: chaves de registro e serviços em .reg, tarefas em .xml e arquivos na Lixeira. Escolha uma sessão e restaure o que precisar.'}"/>
-        </StackPanel>
+            <Grid Grid.ColumnSpan="2" Margin="0,0,0,14">
+                <StackPanel Margin="0,0,120,0">
+                    <TextBlock Text="{l:T 'Backups'}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T 'Restaure o que o LiberaEspaço removeu.'}" Style="{StaticResource PageSubtitle}"
+                               ToolTip="{l:T 'Registro e serviços ficam em .reg, tarefas em .xml e arquivos na Lixeira. Arquivos apagados de vez aparecem na lista, mas não voltam.'}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Content="&#xE72C;" FontSize="15" MinWidth="36" MinHeight="34" Command="{Binding RefreshCommand}"
+                            ToolTip="{l:T 'Recarregar a lista'}" AutomationProperties.Name="Atualizar"/>
+                    <c:MenuButton Style="{StaticResource IconButton}" Content="&#xE712;" FontSize="15" MinWidth="36" MinHeight="34" ToolTip="{l:T 'Mais opções'}" AutomationProperties.Name="Mais opções da página">
+                        <c:MenuButton.ContextMenu>
+                            <ContextMenu Style="{StaticResource CleanMenu}">
+                                <MenuItem Icon="&#xE8B7;" Header="{l:T 'Abrir pasta do backup'}" Command="{Binding OpenFolderCommand}"/>
+                                <MenuItem Icon="&#xE74D;" Header="{l:T 'Abrir a Lixeira'}" Command="{Binding OpenRecycleBinCommand}"/>
+                                <Separator/>
+                                <MenuItem Icon="&#xE711;" Header="{l:T 'Excluir este backup'}" Foreground="{StaticResource DangerBrush}" Command="{Binding DeleteSessionCommand}"/>
+                            </ContextMenu>
+                        </c:MenuButton.ContextMenu>
+                    </c:MenuButton>
+                </StackPanel>
+            </Grid>
 
-        <!-- Sessões -->
-        <Border Grid.Row="1" Margin="20,0,12,0" Style="{StaticResource Card}">
-            <Grid>
+            <!-- Vazio -->
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE81C;" Style="{StaticResource EmptyGlyph}"/>
+                    <TextBlock Text="{l:T 'Nenhum backup ainda'}" Style="{StaticResource EmptyTitle}"/>
+                    <TextBlock Text="{l:T 'Quando você remover algo, a cópia aparece aqui.'}" Style="{StaticResource EmptyText}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Sessões -->
+            <Border Grid.Row="1" Margin="0,0,12,0" Style="{StaticResource Card}" Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}">
                 <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}" ItemContainerStyle="{StaticResource CardItem}" Margin="8"
                          ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel>
+                            <StackPanel ToolTip="{Binding Summary}" Background="Transparent">
                                 <TextBlock Text="{Binding App}" FontWeight="SemiBold"/>
-                                <TextBlock Style="{StaticResource Dim}" FontSize="11.5">
-                                    <Run Text="{Binding DateText, Mode=OneWay}"/><Run Text="  •  "/><Run Text="{Binding Summary, Mode=OneWay}"/>
-                                </TextBlock>
+                                <TextBlock Text="{Binding DateText}" Style="{StaticResource Dim}" FontSize="12" Margin="0,1,0,0"/>
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Sessions.Count}" Value="0">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" FontSize="36" Foreground="{StaticResource Surface3Brush}"/>
-                    <TextBlock Text="{l:T 'Nenhum backup ainda'}" Style="{StaticResource Dim}" Margin="0,10,0,0" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Grid>
-        </Border>
+            </Border>
 
-        <!-- Itens da sessão -->
-        <Border Grid.Row="1" Grid.Column="1" Margin="0,0,20,0" Style="{StaticResource Card}">
-            <DockPanel>
-                <Grid DockPanel.Dock="Top" Margin="18,14,14,4">
-                    <StackPanel>
+            <!-- Itens da sessão -->
+            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Visibility="{Binding HasSessions, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="21,16,21,6">
                         <TextBlock Text="{Binding SelectedSession.App}" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding SelectedSession.DateText}" Style="{StaticResource Dim}" FontSize="12"/>
+                        <TextBlock Style="{StaticResource Dim}" FontSize="12" Margin="0,2,0,0">
+                            <Run Text="{Binding SelectedSession.DateText, Mode=OneWay}"/><Run Text="  •  "/><Run Text="{Binding SelectedSession.Summary, Mode=OneWay}"/>
+                        </TextBlock>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar restauráveis'}" Command="{Binding SelectAllCommand}"/>
-                        <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar'}" Command="{Binding SelectNoneCommand}"/>
-                    </StackPanel>
-                </Grid>
-                <ListBox ItemsSource="{Binding SelectedSession.Items}" ItemContainerStyle="{StaticResource CardItem}" Margin="8" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="30"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanRestore}" VerticalAlignment="Center"/>
-                                <StackPanel Grid.Column="1" Margin="4,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="None"/>
-                                    <TextBlock Text="{Binding Entry.Target}" Style="{StaticResource Dim}" FontSize="11" ToolTip="{Binding Entry.Target}"/>
-                                    <TextBlock Text="{Binding Hint}" FontSize="11.5" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" TextTrimming="None"
-                                               Visibility="{Binding Hint, Converter={StaticResource EmptyToVis}}"/>
-                                    <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
-                                </StackPanel>
-                                <Border Grid.Column="2" Style="{StaticResource Badge}" VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource BadgeText}" Text="{Binding KindText}"/>
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
-
-        <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="20,12,20,14">
-            <StackPanel Orientation="Horizontal">
-                <Button Command="{Binding OpenFolderCommand}" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8DA;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{l:T 'Abrir pasta do backup'}"/>
-                    </StackPanel>
-                </Button>
-                <Button Command="{Binding OpenRecycleBinCommand}" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{l:T 'Abrir a Lixeira'}"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Excluir este backup'}" Command="{Binding DeleteSessionCommand}"/>
-                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Atualizar'}" Command="{Binding RefreshCommand}"/>
-            </StackPanel>
-            <Button Style="{StaticResource AccentButton}" Command="{Binding RestoreSelectedCommand}" HorizontalAlignment="Right" MinWidth="200" MinHeight="40" AutomationProperties.Name="Restaurar selecionados">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE7A7;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
-                    <TextBlock Text="{l:T 'Restaurar selecionados'}" Foreground="White"/>
-                </StackPanel>
-            </Button>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="10,8,16,16">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T 'Restaurar selecionados'}" Command="{Binding RestoreSelectedCommand}"
+                                MinHeight="38" Padding="18,7" AutomationProperties.Name="Restaurar selecionados"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar restauráveis'}" Command="{Binding SelectAllCommand}" ToolTip="{l:T 'Marca o que tem cópia e não tem aviso'}"/>
+                            <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar'}" Command="{Binding SelectNoneCommand}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ListBox ItemsSource="{Binding SelectedSession.Items}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,0" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanRestore}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}"/>
+                                    <StackPanel Grid.Column="1" Margin="0,0,14,0" VerticalAlignment="Center" Background="Transparent" ToolTip="{Binding Entry.Target}">
+                                        <TextBlock Text="{Binding Title}" FontSize="13"/>
+                                        <TextBlock Text="{Binding Hint}" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" TextTrimming="None"
+                                                   Visibility="{Binding Hint, Converter={StaticResource EmptyToVis}}"/>
+                                        <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Margin="0,2,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding KindText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <c:BusyOverlay Grid.RowSpan="3" Grid.ColumnSpan="2"/>
+        <c:BusyOverlay/>
     </Grid>
 </UserControl>
