@@ -2,5 +2,58 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco">
-    <Grid/>
+    <Border Style="{StaticResource StatCard}" Padding="18,16">
+        <StackPanel>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <ComboBox ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Text" Width="190"
+                              IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" AutomationProperties.Name="{l:T 'Unidade'}"/>
+                    <ComboBox ItemsSource="{Binding Sizes}" SelectedItem="{Binding SelectedSize}" DisplayMemberPath="Text" Width="96" Margin="8,0,0,0"
+                              IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                              ToolTip="{l:T 'Tamanho do arquivo temporário'}" AutomationProperties.Name="{l:T 'Tamanho do arquivo temporário'}"/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0" Command="{Binding RefreshCommand}"
+                            ToolTip="{l:T 'Atualizar a lista de unidades'}" AutomationProperties.Name="{l:T 'Atualizar a lista de unidades'}"/>
+                    <Grid Margin="4,0,0,0">
+                        <Button MinWidth="134" Content="{l:T 'Testar velocidade'}" Command="{Binding TestCommand}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+                        <Button MinWidth="134" Content="{l:T 'Cancelar'}" Command="{Binding CancelCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+                    </Grid>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{l:T 'Velocidade do disco'}" Style="{StaticResource SectionTitle}" Margin="0"/>
+                    <TextBlock Text="{l:T 'Grava um arquivo temporário e apaga no fim.'}" Style="{StaticResource StatCaption}" Margin="0,3,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <StackPanel Margin="0,16,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100"/>
+                <TextBlock Text="{Binding BusyText}" Style="{StaticResource StatCaption}" Margin="0,6,0,0"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding Error}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" TextTrimming="None" Margin="0,14,0,0"
+                       Visibility="{Binding Error, Converter={StaticResource EmptyToVis}}"/>
+
+            <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                <ItemsControl ItemsSource="{Binding Cells}" Focusable="False" Margin="0,18,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Background="Transparent" Margin="0,0,12,0" ToolTip="{Binding Hint}">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource StatCaption}"/>
+                                <TextBlock Text="{Binding Speed}" Style="{StaticResource StatValue}" FontSize="22"/>
+                                <TextBlock Text="{Binding Iops}" Style="{StaticResource StatCaption}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" Style="{StaticResource StatCaption}" Margin="16,0,0,0"/>
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" TextTrimming="None"
+                               ToolTip="{l:T 'Compara com valores típicos. Programas usando o disco durante o teste reduzem o resultado.'}"/>
+                </DockPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
 </UserControl>
