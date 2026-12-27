@@ -22,11 +22,17 @@
                 <DataTrigger Binding="{Binding State}" Value="Critical"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="LifeBar" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
-            <Setter Property="Foreground" Value="{StaticResource OkBrush}"/>
+        <Style x:Key="LifeRing" TargetType="c:RingGauge" BasedOn="{StaticResource Ring}">
+            <Setter Property="Stroke" Value="{StaticResource OkBrush}"/>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding State}" Value="Attention"><Setter Property="Foreground" Value="{StaticResource WarnBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding State}" Value="Critical"><Setter Property="Foreground" Value="{StaticResource DangerBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Attention"><Setter Property="Stroke" Value="{StaticResource WarnBrush}"/></DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Critical"><Setter Property="Stroke" Value="{StaticResource DangerBrush}"/></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TemperatureRing" TargetType="c:RingGauge" BasedOn="{StaticResource Ring}">
+            <Setter Property="Sweep" Value="240"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsHot}" Value="True"><Setter Property="Stroke" Value="{StaticResource WarnBrush}"/></DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="Cell" TargetType="TextBlock" BasedOn="{StaticResource Dim}">
@@ -88,31 +94,23 @@
                                     <TextBlock Text="{Binding Reason}" Style="{StaticResource StatCaption}" Margin="0,14,0,0"
                                                Visibility="{Binding ShowPlainReason, Converter={StaticResource BoolToVis}}"/>
 
-                                    <Grid Margin="0,18,0,0" Visibility="{Binding HasNumbers, Converter={StaticResource BoolToVis}}">
+                                    <Grid Margin="0,20,0,0" Visibility="{Binding HasNumbers, Converter={StaticResource BoolToVis}}">
                                         <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="3*"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,28,0">
-                                            <TextBlock Text="{l:T 'Vida útil restante'}" Style="{StaticResource StatCaption}"/>
-                                            <TextBlock Text="{Binding LifeText}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource StatValue}">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasLife}" Value="False">
-                                                                <Setter Property="FontSize" Value="15"/>
-                                                                <Setter Property="Margin" Value="0,6,0,0"/>
-                                                                <Setter Property="Foreground" Value="{StaticResource TextDimBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <ProgressBar Style="{StaticResource LifeBar}" Value="{Binding LifeValue, Mode=OneWay}" Maximum="100" Margin="0,8,0,0"
-                                                         AutomationProperties.Name="{l:T 'Vida útil restante'}"
-                                                         Visibility="{Binding HasLife, Converter={StaticResource BoolToVis}}"/>
+                                        <StackPanel Margin="0,0,36,0" ToolTip="{Binding LifeTip}" Background="Transparent">
+                                            <c:RingGauge Style="{StaticResource LifeRing}" Value="{Binding LifeValue, Mode=OneWay}" Text="{Binding LifeText, Mode=OneWay}"
+                                                         AutomationProperties.Name="{l:T 'Vida útil restante'}"/>
+                                            <TextBlock Text="{l:T 'Vida útil restante'}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
                                         </StackPanel>
-                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Main}" Focusable="False">
+                                        <StackPanel Grid.Column="1" Margin="0,0,48,0" ToolTip="{Binding TemperatureTip}" Background="Transparent">
+                                            <c:RingGauge Style="{StaticResource TemperatureRing}" Value="{Binding TemperatureValue, Mode=OneWay}" Maximum="{Binding TemperatureLimit, Mode=OneWay}"
+                                                         Text="{Binding TemperatureText, Mode=OneWay}" AutomationProperties.Name="{l:T 'Temperatura'}"/>
+                                            <TextBlock Text="{l:T 'Temperatura'}" Style="{StaticResource StatCaption}" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                        </StackPanel>
+                                        <ItemsControl Grid.Column="2" ItemsSource="{Binding Main}" Focusable="False" VerticalAlignment="Center">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                                             </ItemsControl.ItemsPanel>
@@ -120,7 +118,7 @@
                                                 <DataTemplate>
                                                     <StackPanel Margin="0,0,12,0">
                                                         <TextBlock Text="{Binding Key}" Style="{StaticResource StatCaption}"/>
-                                                        <TextBlock Text="{Binding Value}" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                                                        <TextBlock Text="{Binding Value}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
