@@ -17,24 +17,26 @@ public sealed class CleanupViewModel : PageViewModel
         CategoriesView = CollectionViewSource.GetDefaultView(Categories);
         CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CleanupCategory.Group)));
 
-        RescanCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
+        RefreshCommand = new RelayCommand(() => _ = AnalyzeAsync(), () => !IsBusy && !IsScanning);
+        StopScanCommand = new RelayCommand(() => _analyzeCts?.Cancel(), () => IsScanning);
         CleanCommand = new RelayCommand(() => _ = CleanSelectedAsync(), () => !IsBusy && !IsScanning && Categories.Any(c => c.IsSelected && c.IsAvailable));
         SelectDefaultCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.DefaultSelected && c.IsAvailable; });
         SelectAllCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = c.IsAvailable; });
         SelectNoneCommand = new RelayCommand(() => { foreach (var c in Categories) c.IsSelected = false; });
-        SaveScheduleCommand = new RelayCommand(SaveSchedule, () => !IsBusy);
+        SaveScheduleCommand = new RelayCommand(() => _ = SafeAsync(SaveScheduleAsync), () => !IsBusy);
         UseSelectionForScheduleCommand = new RelayCommand(() =>
         {
             ScheduleCategoryIds = Categories.Where(c => c.IsSelected && c.IsAvailable).Select(c => c.Id).ToList();
             ScheduleDirty = true;
         }, () => Categories.Any(c => c.IsSelected && c.IsAvailable));
 
+        var summary = new UiCoalescer(UpdateSummary);
         foreach (var c in CleanupService.BuildCategories())
         {
             c.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(CleanupCategory.IsSelected) or nameof(CleanupCategory.SizeBytes) or nameof(CleanupCategory.IsScanning))
-                    UpdateSummary();
+                    summary.Request(); // a análise e a limpeza mudam as categorias fora da thread da interface
             };
             Categories.Add(c);
         }
@@ -43,12 +45,17 @@ public sealed class CleanupViewModel : PageViewModel
         UpdateSummary();
     }
 
-    protected override Task OnFirstShowAsync() => AnalyzeAsync();
+    protected override Task OnFirstShowAsync()
+    {
+        _ = SafeAsync(UpdateScheduleStatusAsync);
+        return AnalyzeAsync();
+    }
 
     public ObservableCollection<CleanupCategory> Categories { get; } = [];
     public ICollectionView CategoriesView { get; }
 
-    public RelayCommand RescanCommand { get; }
+    public RelayCommand RefreshCommand { get; }
+    public RelayCommand StopScanCommand { get; }
     public RelayCommand CleanCommand { get; }
     public RelayCommand SelectDefaultCommand { get; }
     public RelayCommand SelectAllCommand { get; }
@@ -70,6 +77,10 @@ public sealed class CleanupViewModel : PageViewModel
 
     private long _totalBytes;
     public string TotalText => Format.Bytes(_totalBytes);
+
+    private bool _showSchedule;
+    /// <summary>Painel lateral da limpeza automática aberto.</summary>
+    public bool ShowSchedule { get => _showSchedule; set => Set(ref _showSchedule, value); }
 
     private void UpdateSummary()
     {
@@ -96,10 +107,10 @@ public sealed class CleanupViewModel : PageViewModel
         {
             await CleanupService.AnalyzeAsync(Categories, ct);
             var total = Categories.Where(c => c.IsAvailable).Sum(c => c.SizeBytes);
-            Subtitle = L.T("Até ") + Format.Bytes(total) + L.T(" podem ser liberados. Marque as categorias e clique em Limpar. Arquivos em uso são pulados automaticamente.");
+            Subtitle = total > 0 ? L.F("Até {0} podem ser liberados. Arquivos em uso são pulados.", Format.Bytes(total)) : L.T("Nada para limpar agora.");
         }
         catch (OperationCanceledException) { Subtitle = L.T("Análise cancelada."); }
-        catch (Exception ex) { Log.Error("Análise de limpeza falhou", ex); Subtitle = "Erro na análise: " + ex.Message; }
+        catch (Exception ex) { Log.Error("Análise de limpeza falhou", ex); Subtitle = L.T("Erro na análise: ") + ex.Message; }
         finally
         {
             if (_analyzeCts?.Token == ct) IsScanning = false;
@@ -130,17 +141,19 @@ public sealed class CleanupViewModel : PageViewModel
                 names + (running.Count == 1 ? L.T(" está aberto") : L.T(" estão abertos")) + L.T(". Enquanto estiverem abertos, parte do cache e dos dados de navegação não pode ser apagada.\n\n") +
                 L.T("Fechar agora? Abas abertas costumam ser restauradas quando você abrir o navegador de novo."),
                 L.T("Fechar e limpar"), cancelText: L.T("Limpar sem fechar"));
-            if (close) await Task.Run(() => CleanupService.CloseProcesses(running));
+            if (!close) running = [];
         }
 
         await RunBusyAsync(L.T("Preparando a limpeza…"), async ct =>
         {
+            if (running.Count > 0) await Task.Run(() => CleanupService.CloseProcesses(running), ct);
             var r = await CleanupService.CleanAsync(selected, TextProgress(), ct);
-            Report = Format.Bytes(r.BytesFreed) + L.T(" liberados • ") + r.FilesDeleted + L.T(" arquivos apagados") +
-                     (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + L.T(" em uso foram pulados (feche os programas e repita)") : "");
-            Status(L.T("Limpeza concluída: ") + Report);
-            Log.Info("Limpeza concluída: " + Report);
+            // cancelar no meio não desfaz o que já foi apagado: o total liberado vale do mesmo jeito
             SettingsService.AddCleaned(r.BytesFreed);
+            Report = (r.Canceled ? L.T("Cancelada: ") : "") + Format.Bytes(r.BytesFreed) + L.T(" liberados • ") + L.P(r.FilesDeleted, "{0:N0} arquivo apagado", "{0:N0} arquivos apagados") +
+                     (r.FilesSkipped > 0 ? " • " + CleanupService.SkippedText(r.FilesSkipped) : "");
+            Status((r.Canceled ? L.T("Limpeza: ") : L.T("Limpeza concluída: ")) + Report);
+            Log.Info("Limpeza: " + Report);
         });
         UpdateSummary();
     }
@@ -199,15 +212,18 @@ public sealed class CleanupViewModel : PageViewModel
             _scheduleCategoryIds = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(ScheduleCategoriesText));
+            OnPropertyChanged(nameof(ScheduleCountText));
         }
     }
+
+    public string ScheduleCountText => ScheduleCategoryIds.Count == 0 ? L.T("Nada escolhido") : L.P(ScheduleCategoryIds.Count, "{0} categoria", "{0} categorias");
 
     public string ScheduleCategoriesText
     {
         get
         {
             var names = Categories.Where(c => ScheduleCategoryIds.Contains(c.Id)).Select(c => c.Name).ToList();
-            return names.Count == 0 ? L.T("Nenhuma categoria escolhida. Marque as categorias na lista e clique em \"Usar a seleção atual\".") : string.Join(", ", names);
+            return names.Count == 0 ? L.T("Nenhuma categoria escolhida. Marque as categorias na lista e clique em \"Usar o que está marcado na lista\".") : string.Join(", ", names);
         }
     }
 
@@ -229,25 +245,26 @@ public sealed class CleanupViewModel : PageViewModel
             ? s.Categories.ToList()
             : Categories.Where(c => c.DefaultSelected && c.Group != L.T(CleanupService.GroupPrivacy)).Select(c => c.Id).ToList();
         _scheduleDirty = false;
-        UpdateScheduleStatus();
+        // consultar o Agendador é lento: fica para a primeira vez que a página abre
+        ScheduleStatus = s.Enabled ? "" : L.T("Desativada.");
     }
 
-    private void UpdateScheduleStatus()
+    private async Task UpdateScheduleStatusAsync()
     {
         var s = SettingsService.Current.Schedule;
-        var exists = s.Enabled && ScheduledCleanup.TaskExists();
+        var exists = s.Enabled && await Task.Run(ScheduledCleanup.TaskExists);
         ScheduleStatus = !s.Enabled
             ? L.T("Desativada.")
             : (exists ? L.T("Ativa: ") + ScheduledCleanup.Describe(s) + "." : L.T("Configurada, mas a tarefa do Windows não foi encontrada. Salve de novo para recriá-la."))
               + (s.LastRun is { } lr ? L.T("\nÚltima execução: ") + lr.ToString(L.T("dd/MM/yyyy HH:mm")) + " (" + s.LastResult + ")." : L.T("\nAinda não executou."));
     }
 
-    private void SaveSchedule()
+    private async Task SaveScheduleAsync()
     {
         var s = SettingsService.Current.Schedule;
         if (ScheduleEnabled && ScheduleCategoryIds.Count == 0)
         {
-            ConfirmDialog.Show(Owner, L.T("Limpeza automática"), L.T("Escolha pelo menos uma categoria: marque na lista e clique em \"Usar a seleção atual\"."), "OK", info: true);
+            ConfirmDialog.Show(Owner, L.T("Limpeza automática"), L.T("Escolha pelo menos uma categoria: marque na lista e clique em \"Usar o que está marcado na lista\"."), "OK", info: true);
             return;
         }
         var preview = new ScheduleSettings
@@ -261,26 +278,28 @@ public sealed class CleanupViewModel : PageViewModel
             ? ConfirmDialog.Ask("cleanup.schedule-on", L.T("Limpeza automática"),
                 L.T("Agendar a limpeza automática: ") + ScheduledCleanup.Describe(preview) + L.T(".\n\nCategorias: ") + ScheduleCategoriesText +
                 L.T("\n\nNesse horário o Windows abre o LiberaEspaço em segundo plano, que apaga definitivamente os arquivos dessas categorias sem perguntar de novo."),
-                "Agendar")
+                L.T("Agendar"))
             : !s.Enabled || ConfirmDialog.Ask("cleanup.schedule-off", L.T("Limpeza automática"),
-                L.T("Desativar a limpeza automática? A tarefa agendada do Windows será removida."), "Desativar");
+                L.T("Desativar a limpeza automática? A tarefa agendada do Windows será removida."), L.T("Desativar"));
         if (!ask) return;
 
-        s.Enabled = ScheduleEnabled;
-        s.Frequency = Frequency.Key ?? "weekly";
-        s.Day = s.Frequency == "monthly" ? MonthDay.Key : WeekDay.Key;
-        s.Time = Time;
-        s.Categories = ScheduleCategoryIds.ToList();
-
-        var error = s.Enabled ? ScheduledCleanup.CreateTask(s) : ScheduledCleanup.DeleteTask();
+        preview.Categories = ScheduleCategoryIds.ToList();
+        string? error = null;
+        await RunBusyAsync(L.T("Salvando o agendamento…"), ct => Task.Run(() => error = preview.Enabled ? ScheduledCleanup.CreateTask(preview) : ScheduledCleanup.DeleteTask(), ct));
         if (error is not null)
         {
+            // as configurações só mudam se o Windows aceitou a tarefa
             ConfirmDialog.Show(Owner, L.T("Não foi possível salvar o agendamento"), error, "OK", info: true);
             return;
         }
+        s.Enabled = preview.Enabled;
+        s.Frequency = preview.Frequency;
+        s.Day = preview.Day;
+        s.Time = preview.Time;
+        s.Categories = preview.Categories;
         SettingsService.Save();
         ScheduleDirty = false;
-        UpdateScheduleStatus();
+        await UpdateScheduleStatusAsync();
         Status(s.Enabled ? L.T("Limpeza automática agendada: ") + ScheduledCleanup.Describe(s) + "." : L.T("Limpeza automática desativada."));
     }
 }

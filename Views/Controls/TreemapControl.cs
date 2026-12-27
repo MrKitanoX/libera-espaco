@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Windows;
@@ -93,7 +93,7 @@ public sealed class TreemapControl : FrameworkElement
             var color = n.IsAggregate ? Color.FromRgb(0x3A, 0x42, 0x52) : n.IsDirectory ? FolderColors[folderIndex++ % FolderColors.Length] : FileColor(n.Name);
             var selected = ReferenceEquals(n, SelectedNode);
             var hover = ReferenceEquals(n, _hover);
-            var fill = new LinearGradientBrush(Lighten(color, hover ? 0.22 : 0.08), Darken(color, 0.18), 90);
+            var fill = new SolidColorBrush(hover ? Lighten(color, 0.14) : color);
             fill.Freeze();
             var pen = selected ? new Pen(Brushes.White, 2) : hover ? new Pen(new SolidColorBrush(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)), 1) : null;
             dc.DrawRoundedRectangle(fill, pen, inner, 4, 4);
@@ -119,7 +119,6 @@ public sealed class TreemapControl : FrameworkElement
     }
 
     private static Color Lighten(Color c, double f) => Color.FromRgb((byte)(c.R + (255 - c.R) * f), (byte)(c.G + (255 - c.G) * f), (byte)(c.B + (255 - c.B) * f));
-    private static Color Darken(Color c, double f) => Color.FromRgb((byte)(c.R * (1 - f)), (byte)(c.G * (1 - f)), (byte)(c.B * (1 - f)));
 
     /// <summary>Algoritmo "squarified" (Bruls, Huizing e van Wijk): retângulos o mais próximos possível de quadrados.</summary>
     private static List<Rect> Squarify(List<double> areas, Rect bounds)
@@ -175,7 +174,8 @@ public sealed class TreemapControl : FrameworkElement
         var n = HitTest(e.GetPosition(this));
         if (ReferenceEquals(n, _hover)) return;
         _hover = n;
-        _tip.Content = n is null ? null : n.Name + "\n" + n.SizeText + " • " + n.PercentText + (n.IsDirectory && !n.IsAggregate ? "\n" + n.Detail + "\nDuplo clique para abrir" : "");
+        _tip.Content = n is null ? null : n.Name + "\n" + n.SizeText + " • " + n.PercentText + (n.IsDirectory && !n.IsAggregate ? "\n" + n.Detail + "\n" + L.T("Duplo clique para abrir") : "");
+        _tip.IsOpen = false; // fecha e abre de novo para acompanhar o mouse
         _tip.IsOpen = n is not null;
         InvalidateVisual();
     }

@@ -8,7 +8,7 @@ namespace LiberaEspaco.Services;
 
 public enum OrphanKind { Folder, EmptyFolder, BrokenShortcut, ShortcutFolder }
 
-public sealed class OrphanItem : ObservableObject
+public sealed class OrphanItem : ObservableObject, ICheckable
 {
     public OrphanKind Kind { get; init; }
     public string Path { get; init; } = "";
@@ -31,7 +31,7 @@ public sealed class OrphanItem : ObservableObject
     public bool Failed { get => _failed; set => Set(ref _failed, value); }
 
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\'));
-    public string SizeText => Kind is OrphanKind.BrokenShortcut or OrphanKind.ShortcutFolder ? "" : Size > 0 ? Format.Bytes(Size) : "vazia";
+    public string SizeText => Kind is OrphanKind.BrokenShortcut or OrphanKind.ShortcutFolder ? "" : Size > 0 ? Format.Bytes(Size) : L.T("vazia");
     public string Glyph => Kind == OrphanKind.BrokenShortcut ? "" : "";
     public string KindText => Kind switch
     {
@@ -40,16 +40,16 @@ public sealed class OrphanItem : ObservableObject
         OrphanKind.ShortcutFolder => L.T("Pasta de atalhos quebrados"),
         _ => L.T("Pasta sem programa")
     };
-    public string ActivityText
+    public string ActivityText => LastActivity == DateTime.MinValue ? "" : L.F("Sem alteração há {0}", FileHit.Age(LastActivity));
+    public string Detail => ActivityText.Length > 0 ? ActivityText + " • " + Reason : Reason;
+    public string ConfidenceText => Confidence switch
     {
-        get
-        {
-            if (LastActivity == DateTime.MinValue) return "";
-            var days = (DateTime.Now - LastActivity).TotalDays;
-            var age = days < 60 ? (int)days + L.T(" dias") : days < 730 ? (int)(days / 30) + L.T(" meses") : (int)(days / 365) + L.T(" anos");
-            return L.T("sem alteração há ") + age + " (" + LastActivity.ToString("dd/MM/yyyy") + ")";
-        }
-    }
+        Confidence.High => L.T("Confiança alta"),
+        Confidence.Medium => L.T("Confiança média"),
+        _ => L.T("Confiança baixa")
+    };
+    /// <summary>Tipo, caminho e data, para a dica da linha.</summary>
+    public string Hint => KindText + "\n" + Path + "\n" + Reason + (LastActivity == DateTime.MinValue ? "" : "\n" + L.T("Última alteração: ") + LastActivity.ToString("dd/MM/yyyy"));
 }
 
 /// <summary>
@@ -146,8 +146,8 @@ public sealed class OrphanService
             else if (s.CreatedWithInstall(dir, out var prog)) verdict = L.T("criada junto com ") + prog;
             else
             {
-                var st = s.Inspect(dir);
-                verdict = st.Newest > s._cutoff ? L.T("usada recentemente (") + st.Newest.ToString("dd/MM/yyyy") + ")"
+                var st = Inspect(dir, CancellationToken.None);
+                verdict = st.Uncertain ? "não deu para ler tudo (sem permissão ou com links)" : st.Newest > s._cutoff ? L.T("usada recentemente (") + st.Newest.ToString("dd/MM/yyyy") + ")"
                     : s.OwnedByBinaries(st.Binaries, out var b) ? b : "SOBRA";
             }
             sb.AppendLine(dir + " => " + verdict);
@@ -340,19 +340,7 @@ public sealed class OrphanService
 
     private void ReadSteamLibraries()
     {
-        using var k = RegistryPath.Open(@"HKEY_CURRENT_USER\Software\Valve\Steam");
-        var steam = RegistryPath.ReadString(k, "SteamPath").Replace('/', '\\');
-        if (steam.Length == 0) return;
-        var libs = new List<string> { steam };
-        var vdf = System.IO.Path.Combine(steam, "steamapps", "libraryfolders.vdf");
-        try
-        {
-            if (File.Exists(vdf))
-                foreach (Match m in VdfPath.Matches(File.ReadAllText(vdf)))
-                    libs.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
-        }
-        catch { }
-        foreach (var lib in libs.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var lib in SteamLibraries())
         {
             var apps = System.IO.Path.Combine(lib, "steamapps");
             if (!Directory.Exists(apps)) continue;
@@ -370,6 +358,30 @@ public sealed class OrphanService
                 catch { }
             }
         }
+    }
+
+    /// <summary>Pasta da Steam, ou "" se não estiver instalada.</summary>
+    internal static string SteamFolder()
+    {
+        using var k = RegistryPath.Open(@"HKEY_CURRENT_USER\Software\Valve\Steam");
+        return RegistryPath.ReadString(k, "SteamPath").Replace('/', '\\').TrimEnd('\\');
+    }
+
+    /// <summary>Todas as bibliotecas da Steam, em qualquer unidade.</summary>
+    internal static List<string> SteamLibraries()
+    {
+        var steam = SteamFolder();
+        if (steam.Length == 0) return [];
+        var libs = new List<string> { steam };
+        var vdf = System.IO.Path.Combine(steam, "steamapps", "libraryfolders.vdf");
+        try
+        {
+            if (File.Exists(vdf))
+                foreach (Match m in VdfPath.Matches(File.ReadAllText(vdf)))
+                    libs.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+        }
+        catch { }
+        return libs.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private void ReadEpicManifests()
@@ -453,14 +465,14 @@ public sealed class OrphanService
         return false;
     }
 
-    private sealed record FolderStats(long Size, int Files, DateTime Newest, List<string> Binaries, bool Truncated, bool HasSaves);
+    internal sealed record FolderStats(long Size, int Files, DateTime Newest, List<string> Binaries, bool Truncated, bool HasSaves, bool Uncertain);
 
     private static readonly Regex SaveDirRx = new(@"^(saved?|savegames?|saved ?games|saves?|savedata|save ?files?|profiles?|userdata|playerprefs)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SaveFileRx = new(@"\.(sav|save|sl2|savegame|ess|es3|rvdata2?)$|^(player\.log|playerprefs|steam_autocloud\.vdf)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private FolderStats Inspect(string dir)
+    internal static FolderStats Inspect(string dir, CancellationToken ct)
     {
         long size = 0;
         var files = 0;
@@ -468,19 +480,20 @@ public sealed class OrphanService
         var bins = new List<string>();
         var truncated = false;
         var saves = false;
+        var uncertain = false;
         try { newest = Directory.GetLastWriteTime(dir); } catch { }
         var stack = new Stack<string>();
         stack.Push(dir);
         while (stack.Count > 0)
         {
-            _ct.ThrowIfCancellationRequested();
+            ct.ThrowIfCancellationRequested();
             var d = stack.Pop();
             IEnumerable<FileSystemInfo> entries;
-            try { entries = new DirectoryInfo(d).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList(); }
-            catch { continue; }
+            try { entries = new DirectoryInfo(d).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = false, AttributesToSkip = 0 }).ToList(); }
+            catch { uncertain = true; continue; } // sem permissão de leitura não é o mesmo que vazia
             foreach (var e in entries)
             {
-                if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if ((e.Attributes & FileAttributes.ReparsePoint) != 0) { uncertain = true; continue; } // aponta para outro lugar: pode estar em uso
                 DateTime t;
                 try { t = e.LastWriteTime; } catch { t = DateTime.MinValue; }
                 if (t > newest && t < DateTime.Now.AddDays(1)) newest = t;
@@ -500,7 +513,7 @@ public sealed class OrphanService
                 if (files > 50000) { truncated = true; stack.Clear(); break; }
             }
         }
-        return new FolderStats(size, files, newest, bins, truncated, saves);
+        return new FolderStats(size, files, newest, bins, truncated, saves, uncertain);
     }
 
     private bool OwnedByBinaries(List<string> bins, out string why)
@@ -556,7 +569,8 @@ public sealed class OrphanService
                 if (OwnedByName(name)) continue;
                 if (CreatedWithInstall(dir, out _)) continue;
 
-                var stats = Inspect(dir);
+                var stats = Inspect(dir, _ct);
+                if (stats.Uncertain) continue; // parte do conteúdo não pôde ser lida
                 if (stats.Truncated) continue; // grande demais para afirmar que está sem uso
                 if (stats.Newest > _cutoff) continue; // usado recentemente
                 if (OwnedByBinaries(stats.Binaries, out _)) continue;
@@ -610,10 +624,14 @@ public sealed class OrphanService
     {
         var menuRoots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.Programs), Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms) }
             .Where(r => r.Length > 0).Select(r => r.TrimEnd('\\')).ToList();
+        // pastas do próprio Windows dentro do Menu Iniciar: os atalhos podem sair, a pasta não
+        var special = new[] { Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup, Environment.SpecialFolder.AdminTools, Environment.SpecialFolder.CommonAdminTools }
+            .Select(Environment.GetFolderPath).Where(r => r.Length > 0).Select(r => r.TrimEnd('\\')).ToList();
         var handled = new HashSet<OrphanItem>();
         foreach (var g in broken.GroupBy(b => System.IO.Path.GetDirectoryName(b.Path) ?? ""))
         {
             var dir = g.Key.TrimEnd('\\');
+            if (special.Contains(dir, StringComparer.OrdinalIgnoreCase)) continue;
             if (!menuRoots.Any(r => dir.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase))) continue;
             List<string> entries;
             try { entries = Directory.EnumerateFileSystemEntries(dir).Where(e => !System.IO.Path.GetFileName(e).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)).ToList(); }
@@ -622,7 +640,7 @@ public sealed class OrphanService
             foreach (var b in g) handled.Add(b);
             yield return new OrphanItem
             {
-                Kind = OrphanKind.ShortcutFolder, Path = dir, Area = "Atalhos", LastActivity = g.Max(b => b.LastActivity),
+                Kind = OrphanKind.ShortcutFolder, Path = dir, Area = L.T("Atalhos"), LastActivity = g.Max(b => b.LastActivity),
                 Reason = L.T("Pasta do Menu Iniciar só com atalhos quebrados (") + string.Join(", ", g.Select(b => System.IO.Path.GetFileNameWithoutExtension(b.Path))) + ")",
                 Confidence = Confidence.High, IsSelected = true
             };
@@ -639,18 +657,18 @@ public sealed class OrphanService
 
         var roots = new (string Path, string Area, bool Recursive)[]
         {
-            (Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "Atalhos", false),
-            (Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Atalhos", false),
-            (Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Atalhos", true),
-            (Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Atalhos", true),
-            (Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Atalhos", false),
+            (Environment.GetFolderPath(Environment.SpecialFolder.Desktop), L.T("Atalhos"), false),
+            (Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), L.T("Atalhos"), false),
+            (Environment.GetFolderPath(Environment.SpecialFolder.Programs), L.T("Atalhos"), true),
+            (Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), L.T("Atalhos"), true),
+            // a pasta Inicializar fica dentro de Programas: já entra na busca acima
         };
-        var fixedRoots = DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed).Select(d => d.RootDirectory.FullName).ToList();
+        var fixedRoots = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.RootDirectory.FullName).ToList();
         foreach (var (root, area, recursive) in roots)
         {
             if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
             IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(root, "*.lnk", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly).ToList(); }
+            try { files = Directory.EnumerateFiles(root, "*.lnk", new EnumerationOptions { RecurseSubdirectories = recursive, IgnoreInaccessible = true, AttributesToSkip = recursive ? FileAttributes.ReparsePoint : 0 }).ToList(); }
             catch { continue; }
             foreach (var lnk in files)
             {
