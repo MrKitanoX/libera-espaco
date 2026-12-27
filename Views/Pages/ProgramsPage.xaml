@@ -237,7 +237,7 @@
                                     <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar'}" Command="{Binding ClearCheckedCommand}"/>
                                     <Button Style="{StaticResource GhostButton}" Content="{l:T 'Só varrer'}" Command="{Binding BatchScanCommand}" AutomationProperties.Name="Só varrer marcados"
                                             ToolTip="{l:T 'Procura resquícios dos programas marcados sem desinstalar nenhum'}"/>
-                                    <Button Style="{StaticResource DangerButton}" ContentTemplate="{StaticResource WhiteText}" Content="{l:T 'Desinstalar marcados'}" Command="{Binding BatchUninstallCommand}" Margin="8,0,0,0" AutomationProperties.Name="Desinstalar marcados"/>
+                                    <Button Style="{StaticResource DangerButton}" Content="{l:T 'Desinstalar marcados'}" Command="{Binding BatchUninstallCommand}" Margin="8,0,0,0" AutomationProperties.Name="Desinstalar marcados"/>
                                 </StackPanel>
                                 <TextBlock Text="{Binding CheckedText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </DockPanel>
@@ -257,7 +257,7 @@
                         <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
                             <!-- Ações, sempre visíveis -->
                             <StackPanel DockPanel.Dock="Bottom" Margin="20,12,20,18">
-                                <Button Style="{StaticResource AccentButton}" ContentTemplate="{StaticResource WhiteText}" MinHeight="40" Content="{l:T 'Desinstalar'}" Command="{Binding UninstallCommand}" AutomationProperties.Name="Desinstalar e varrer resquícios"
+                                <Button Style="{StaticResource AccentButton}" MinHeight="40" Content="{l:T 'Desinstalar'}" Command="{Binding UninstallCommand}" AutomationProperties.Name="Desinstalar e varrer resquícios"
                                         ToolTip="{l:T 'Abre o desinstalador oficial e depois procura o que ficou para trás'}"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
@@ -451,7 +451,7 @@
                 <DockPanel Grid.Row="3" Margin="0,14,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource GhostButton}" Content="{l:T 'Fechar'}" Command="{Binding CloseResultsCommand}"/>
-                        <Button Style="{StaticResource DangerButton}" ContentTemplate="{StaticResource WhiteText}" Content="{l:T 'Remover selecionados'}" Command="{Binding RemoveSelectedCommand}" Margin="8,0,0,0" MinHeight="40" Padding="20,7" AutomationProperties.Name="Remover selecionados"/>
+                        <Button Style="{StaticResource DangerButton}" Content="{l:T 'Remover selecionados'}" Command="{Binding RemoveSelectedCommand}" Margin="8,0,0,0" MinHeight="40" Padding="20,7" AutomationProperties.Name="Remover selecionados"/>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock Text="{Binding ResultsSummary}" FontWeight="SemiBold"/>

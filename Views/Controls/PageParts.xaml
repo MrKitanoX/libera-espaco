@@ -10,7 +10,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource HoverBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="4" Margin="4" MinWidth="190">
+                    <Border Background="{StaticResource PopupBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="4" Margin="4" MinWidth="190">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
                     </Border>
                 </ControlTemplate>
@@ -56,11 +56,6 @@
             </Style>
         </Style.Resources>
     </Style>
-
-    <!-- Texto branco para botões coloridos: o estilo geral de TextBlock ignoraria a cor do botão no tema claro -->
-    <DataTemplate x:Key="WhiteText">
-        <TextBlock Text="{Binding}" Foreground="White"/>
-    </DataTemplate>
 
     <!-- Barra que agrupa os filtros -->
     <Style x:Key="ChipBar" TargetType="Border">

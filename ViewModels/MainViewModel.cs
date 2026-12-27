@@ -277,7 +277,11 @@ public sealed class MainViewModel : ObservableObject
     // ------------------------------------------------------------------------------------------------ busy / status
 
     private bool _isBusy;
-    public bool IsBusy { get => _isBusy; private set { if (Set(ref _isBusy, value)) RelayCommand.Refresh(); } }
+    public bool IsBusy { get => _isBusy; private set { if (!Set(ref _isBusy, value)) return; if (!value) _busyReadOnly = false; RelayCommand.Refresh(); } }
+
+    private bool _busyReadOnly;
+    /// <summary>Desinstalação ou remoção em andamento: fechar o app agora a deixaria pela metade. Uma varredura só lê.</summary>
+    public bool WarnBeforeClosing => IsBusy && !_busyReadOnly;
 
     private bool _isLoading;
     public bool IsLoading { get => _isLoading; private set { if (Set(ref _isLoading, value)) { OnPropertyChanged(nameof(ShowFirstLoad)); RelayCommand.Refresh(); } } }
@@ -605,7 +609,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (IsBusy) return;
         _cts = new CancellationTokenSource();
-        IsBusy = true;
+        IsBusy = _busyReadOnly = true;
         try { await ScanCoreAsync(app, forceRemoval, stillInstalled, _cts.Token); }
         catch (OperationCanceledException) { StatusText = L.T("Varredura cancelada."); }
         catch (Exception ex) { Log.Error("Falha na varredura", ex); StatusText = L.T("Erro: ") + ex.Message; }
@@ -849,7 +853,7 @@ public sealed class MainViewModel : ObservableObject
     {
         if (IsBusy) return;
         _cts = new CancellationTokenSource();
-        IsBusy = true;
+        IsBusy = _busyReadOnly = true;
         try
         {
             var found = await ScanBatchCoreAsync(apps, forced, scanOnly, [], _cts.Token);

@@ -73,7 +73,7 @@
                         </TextBlock>
                     </StackPanel>
                     <DockPanel DockPanel.Dock="Bottom" Margin="10,8,16,16">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T 'Restaurar selecionados'}" ContentTemplate="{StaticResource WhiteText}" Command="{Binding RestoreSelectedCommand}"
+                        <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="{l:T 'Restaurar selecionados'}" Command="{Binding RestoreSelectedCommand}"
                                 MinHeight="38" Padding="18,7" AutomationProperties.Name="Restaurar selecionados"/>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar restauráveis'}" Command="{Binding SelectAllCommand}" ToolTip="{l:T 'Marca o que tem cópia e não tem aviso'}"/>

@@ -31,6 +31,8 @@ public sealed class UpdatesViewModel : PageViewModel
 
     public ObservableCollection<UpdateItem> Items { get; } = [];
     public RelayCommand CheckCommand { get; }
+    /// <summary>F5 procura de novo.</summary>
+    public RelayCommand RefreshCommand => CheckCommand;
     public RelayCommand AcceptAndCheckCommand { get; }
     public RelayCommand UpdateSelectedCommand { get; }
     public RelayCommand UpdateOneCommand { get; }
@@ -119,7 +121,7 @@ public sealed class UpdatesViewModel : PageViewModel
                 : Items.Count == 0 ? L.T("Tudo em dia: nenhum programa com atualização pelo winget.")
                 : Items.Count + (Items.Count == 1 ? L.T(" programa com atualização disponível.") : L.T(" programas com atualização disponível."));
             Status(Summary);
-        });
+        }, readOnly: true);
     }
 
     private async Task UpdateAsync(List<UpdateItem> items)
@@ -284,7 +286,7 @@ public sealed class ExtrasViewModel : PageViewModel
             ExtSummary = Extensions.Count + (Extensions.Count == 1 ? L.T(" extensão em ") : L.T(" extensões em ")) + browsers + (browsers == 1 ? L.T(" navegador") : L.T(" navegadores")) +
                          (risky > 0 ? " • " + risky + L.T(" fora da loja com permissões amplas") : "");
             Status(L.T("Menu de contexto: ") + MenuSummary + L.T(". Extensões: ") + ExtSummary + ".");
-        });
+        }, readOnly: true);
     }
 
     private void ToggleMenu(ContextMenuItem? item)

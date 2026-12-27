@@ -99,7 +99,7 @@ public sealed class StartupViewModel : PageViewModel
                     if (icon is not null) Ui(() => i.Icon = icon);
                 }
             });
-        });
+        }, readOnly: true);
     }
 
     private void Toggle(StartupItem? item)

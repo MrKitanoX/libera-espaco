@@ -16,7 +16,7 @@
             <DockPanel Margin="0,0,0,14">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="{l:T 'Procurar atualizações'}" Command="{Binding CheckCommand}" AutomationProperties.Name="Procurar atualizações"/>
-                    <Button Style="{StaticResource AccentButton}" Content="{Binding UpdateSelectedText}" ContentTemplate="{StaticResource WhiteText}" Command="{Binding UpdateSelectedCommand}" Margin="8,0,0,0" MinWidth="120"
+                    <Button Style="{StaticResource AccentButton}" Content="{Binding UpdateSelectedText}" Command="{Binding UpdateSelectedCommand}" Margin="8,0,0,0" MinWidth="120"
                             Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Atualizar selecionados"/>
                 </StackPanel>
                 <StackPanel Margin="0,0,16,0">
@@ -98,7 +98,7 @@
                         <TextBlock Text="&#xE8F1;" Style="{StaticResource EmptyGlyph}"/>
                         <TextBlock Text="{l:T 'Aceite os termos do winget para continuar'}" Style="{StaticResource EmptyTitle}"/>
                         <TextBlock Text="{l:T 'É um aviso da Microsoft que aparece uma única vez. Ao continuar, o LiberaEspaço aceita esses termos em seu nome.'}" Style="{StaticResource EmptyText}"/>
-                        <Button Style="{StaticResource AccentButton}" Content="{l:T 'Aceitar e procurar'}" ContentTemplate="{StaticResource WhiteText}" Command="{Binding AcceptAndCheckCommand}" HorizontalAlignment="Center"/>
+                        <Button Style="{StaticResource AccentButton}" Content="{l:T 'Aceitar e procurar'}" Command="{Binding AcceptAndCheckCommand}" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
             </Border>
