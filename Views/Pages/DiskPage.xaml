@@ -3,6 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="FilePages.xaml"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -11,31 +14,26 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="20,6,20,10">
+        <StackPanel Margin="24,10,24,14">
             <TextBlock Text="{l:T 'Analisador de disco'}" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="{Binding ScanInfo}" Style="{StaticResource PageSubtitle}"/>
+            <TextBlock Text="{Binding ScanInfo}" Style="{StaticResource PageSubtitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding ScanInfo}"/>
         </StackPanel>
-
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="20,0,20,10">
-            <ComboBox Width="420" ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Label"/>
-            <Button Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" Margin="8,0,0,0" AutomationProperties.Name="Analisar unidade">
+        <DockPanel Grid.Row="1" Margin="24,0,24,12" LastChildFill="False">
+            <ComboBox x:Name="DriveBox" Width="400" ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Label" DropDownOpened="DriveBox_DropDownOpened"/>
+            <Button Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" AutomationProperties.Name="{l:T 'Analisar'}" Margin="8,0,0,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE773;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
                     <TextBlock Text="{l:T 'Analisar'}" Foreground="White"/>
                 </StackPanel>
             </Button>
-            <Button Command="{Binding ChooseFolderCommand}" Margin="8,0,0,0">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8DA;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                    <TextBlock Text="{l:T 'Analisar uma pasta…'}"/>
-                </StackPanel>
-            </Button>
-        </StackPanel>
+            <Button Style="{StaticResource LinkButton}" Content="{l:T 'Analisar uma pasta…'}" Command="{Binding ChooseFolderCommand}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </DockPanel>
 
         <!-- Navegação -->
-        <Grid Grid.Row="2" Margin="20,0,20,8" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
-            <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource IconButton}" Content="&#xE74A;" Command="{Binding UpCommand}" ToolTip="{l:T 'Pasta acima'}" FontSize="14" Margin="0,0,6,0"/>
+        <DockPanel Grid.Row="2" Margin="24,0,24,8" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
+            <Button Style="{StaticResource IconButton}" Content="&#xE74A;" Command="{Binding UpCommand}" ToolTip="{l:T 'Pasta acima (Backspace)'}" AutomationProperties.Name="{l:T 'Pasta acima'}" FontSize="14" Margin="0,0,4,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentDetail}" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="16,0,4,0"/>
+            <ScrollViewer x:Name="Crumbs" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" ScrollChanged="Crumbs_ScrollChanged" Focusable="False">
                 <ItemsControl ItemsSource="{Binding Breadcrumb}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
@@ -43,54 +41,57 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource GhostButton}" Padding="6,3" MinHeight="26" Content="{Binding Name}" Foreground="{StaticResource TextBrush}"
+                                <TextBlock x:Name="Sep" Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="9" Foreground="{StaticResource TextDimBrush}"/>
+                                <Button Style="{StaticResource LinkButton}" Padding="8,3" Content="{Binding Name}"
                                         Command="{Binding DataContext.BreadcrumbCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                <TextBlock Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="10" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,0"/>
                             </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Parent}" Value="{x:Null}">
+                                    <Setter TargetName="Sep" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
-            <TextBlock Text="{Binding CurrentDetail}" Style="{StaticResource Dim}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-        </Grid>
+            </ScrollViewer>
+        </DockPanel>
 
         <!-- Vazio -->
-        <Border Grid.Row="3" Margin="20,0,20,14" Style="{StaticResource Card}" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
+        <Border Grid.Row="3" Margin="24,0,24,16" Style="{StaticResource Card}" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                <TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" FontSize="44" Foreground="{StaticResource Surface3Brush}"/>
-                <TextBlock Text="{l:T 'Descubra o que ocupa espaço'}" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center"/>
-                <TextBlock Text="{l:T 'Escolha a unidade e clique em Analisar. As pastas maiores aparecem primeiro, com um mapa proporcional ao tamanho.'}" Style="{StaticResource Dim}"
-                           HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None" MaxWidth="440" TextAlignment="Center"/>
+                <TextBlock Text="&#xEB05;" Style="{StaticResource EmptyIcon}"/>
+                <TextBlock Text="{l:T 'Descubra o que ocupa espaço'}" Style="{StaticResource EmptyTitle}"/>
+                <TextBlock Text="{l:T 'Escolha a unidade e clique em Analisar. As pastas maiores aparecem primeiro.'}" Style="{StaticResource EmptyText}"/>
             </StackPanel>
         </Border>
 
-        <!-- Lista + mapa -->
-        <Grid Grid.Row="3" Margin="20,0,20,14" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="5*"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="6*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Style="{StaticResource Card}">
+        <!-- Lista e mapa -->
+        <Border Grid.Row="3" Margin="24,0,24,16" Style="{StaticResource Card}" Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
                 <ListBox x:Name="List" ItemsSource="{Binding Children}" SelectedItem="{Binding Selected}" ItemContainerStyle="{StaticResource CardItem}" Margin="8"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="List_MouseDoubleClick">
+                         ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid>
+                            <Grid ToolTip="{Binding Hint}">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="30"/>
+                                    <ColumnDefinition Width="28"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{StaticResource AccentHoverBrush}"/>
-                                <StackPanel Grid.Column="1" Margin="4,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip="{Binding FullPath}"/>
-                                    <Grid Margin="0,5,0,2" Height="5">
-                                        <Border Background="{StaticResource Surface3Brush}" CornerRadius="3"/>
-                                        <Border x:Name="BarHost" Background="Transparent"/>
-                                        <Border Background="{StaticResource AccentBrush}" CornerRadius="3" HorizontalAlignment="Left">
+                                <TextBlock Style="{StaticResource RowIcon}" Text="{Binding Glyph}"/>
+                                <StackPanel Grid.Column="1" Margin="8,0,8,0" VerticalAlignment="Center">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" Style="{StaticResource Dim}" FontSize="12" MinWidth="48" TextAlignment="Right" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DockPanel>
+                                    <Grid Margin="0,6,0,1" Height="4">
+                                        <Border x:Name="BarHost" Background="{StaticResource Surface3Brush}" CornerRadius="2"/>
+                                        <Border Background="{StaticResource AccentBrush}" CornerRadius="2" HorizontalAlignment="Left">
                                             <Border.Width>
                                                 <MultiBinding Converter="{StaticResource PercentToWidth}">
                                                     <Binding Path="PercentOfParent"/>
@@ -99,36 +100,20 @@
                                             </Border.Width>
                                         </Border>
                                     </Grid>
-                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" FontSize="11"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" MinWidth="76">
-                                    <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="{Binding PercentText}" Style="{StaticResource Dim}" FontSize="11" HorizontalAlignment="Right"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8DA;" ToolTip="{l:T 'Abrir no Explorer'}"
+                                <StackPanel Grid.Column="2" Style="{StaticResource RowActions}">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="{l:T 'Abrir no Explorer'}" AutomationProperties.Name="{l:T 'Abrir no Explorer'}"
                                             Command="{Binding DataContext.ShowInExplorerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{l:T 'Mover para a Lixeira'}"
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{l:T 'Mover para a Lixeira'}" AutomationProperties.Name="{l:T 'Mover para a Lixeira'}"
                                             Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-            </Border>
-
-            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="8">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <c:TreemapControl ItemsSource="{Binding Children}" SelectedNode="{Binding Selected}" OpenCommand="{Binding OpenNodeCommand}"/>
-                    <TextBlock Grid.Row="1" Text="{l:T 'Clique para selecionar • duplo clique abre a pasta • cores: pastas em tons variados, arquivos pela categoria (vídeo, imagem, compactado…)'}"
-                               Style="{StaticResource Dim}" FontSize="11" Margin="4,8,4,0" TextWrapping="Wrap" TextTrimming="None"/>
-                </Grid>
-            </Border>
-        </Grid>
+                <c:TreemapControl Grid.Column="1" Margin="4,12,12,12" ItemsSource="{Binding Children}" SelectedNode="{Binding Selected}" OpenCommand="{Binding OpenNodeCommand}"/>
+            </Grid>
+        </Border>
 
         <c:BusyOverlay Grid.RowSpan="4"/>
     </Grid>

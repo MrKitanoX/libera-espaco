@@ -3,6 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="FilePages.xaml"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -11,93 +14,118 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="20,6,20,10">
-            <TextBlock Text="{l:T 'Arquivos grandes e antigos'}" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="{Binding Summary}" Style="{StaticResource PageSubtitle}"/>
+        <StackPanel Margin="24,10,24,14">
+            <TextBlock Text="{l:T 'Arquivos grandes'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Summary}" Style="{StaticResource PageSubtitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}"/>
         </StackPanel>
-
-        <WrapPanel Grid.Row="1" Margin="20,0,20,10">
-            <ComboBox Width="190" ItemsSource="{Binding FolderPresets}" SelectedItem="{Binding Folder}" DisplayMemberPath="Key" Margin="0,0,8,6" ToolTip="{l:T 'Onde procurar'}"/>
-            <Button Command="{Binding ChooseFolderCommand}" Margin="0,0,8,6" ToolTip="{l:T 'Escolher outra pasta'}">
-                <TextBlock Text="&#xE8DA;" Style="{StaticResource Icon}"/>
-            </Button>
-            <ComboBox Width="170" ItemsSource="{Binding SizeOptions}" SelectedItem="{Binding MinSize}" DisplayMemberPath="Value" Margin="0,0,8,6"/>
-            <ComboBox Width="220" ItemsSource="{Binding AgeOptions}" SelectedItem="{Binding MinAge}" DisplayMemberPath="Value" Margin="0,0,8,6"/>
-            <ComboBox Width="200" ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" DisplayMemberPath="Value" Margin="0,0,8,6"/>
-            <Button Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" Margin="0,0,8,6" AutomationProperties.Name="Procurar arquivos">
+        <Grid Grid.Row="1" Margin="24,0,24,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.1*" MaxWidth="260"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MaxWidth="200"/>
+                <ColumnDefinition Width="1.45*" MaxWidth="260"/>
+                <ColumnDefinition Width="1.15*" MaxWidth="230"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ComboBox ItemsSource="{Binding FolderPresets}" SelectedItem="{Binding Folder}" DisplayMemberPath="Key" ToolTip="{Binding Folder.Value}" AutomationProperties.Name="{l:T 'Onde procurar'}"/>
+            <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE838;" Command="{Binding ChooseFolderCommand}" Margin="4,0,8,0" ToolTip="{l:T 'Escolher outra pasta'}" AutomationProperties.Name="{l:T 'Escolher outra pasta'}"/>
+            <ComboBox Grid.Column="2" ItemsSource="{Binding SizeOptions}" SelectedItem="{Binding MinSize}" DisplayMemberPath="Value" Margin="0,0,8,0" AutomationProperties.Name="{l:T 'Tamanho mínimo'}"/>
+            <ComboBox Grid.Column="3" ItemsSource="{Binding AgeOptions}" SelectedItem="{Binding MinAge}" DisplayMemberPath="Value" Margin="0,0,8,0" AutomationProperties.Name="{l:T 'Idade'}"/>
+            <ComboBox Grid.Column="4" ItemsSource="{Binding KindOptions}" SelectedItem="{Binding Kind}" DisplayMemberPath="Value" Margin="0,0,12,0" AutomationProperties.Name="{l:T 'Tipo de arquivo'}"/>
+            <Button Style="{StaticResource AccentButton}" Command="{Binding ScanCommand}" AutomationProperties.Name="{l:T 'Procurar'}" Grid.Column="5">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
                     <TextBlock Text="{l:T 'Procurar'}" Foreground="White"/>
                 </StackPanel>
             </Button>
-        </WrapPanel>
+        </Grid>
 
-        <Border Grid.Row="2" Margin="20,0,20,0" Style="{StaticResource Card}">
+        <Border Grid.Row="2" Margin="24,0,24,0" Style="{StaticResource Card}">
             <Grid>
-                <ListBox ItemsSource="{Binding ResultsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="10,8,10,0" LastChildFill="False">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Results.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+                    <Button Style="{StaticResource LinkButton}" Content="{l:T 'Marcar tudo'}" Command="{Binding SelectAllCommand}"/>
+                    <Button Style="{StaticResource LinkButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
+                </DockPanel>
+                <ListBox Grid.Row="1" Style="{StaticResource CheckList}" ItemsSource="{Binding ResultsView}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid>
+                            <Grid ToolTip="{Binding Path}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="30"/>
                                     <ColumnDefinition Width="30"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="86"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{StaticResource AccentHoverBrush}"/>
-                                <StackPanel Grid.Column="2" Margin="6,0,10,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" ToolTip="{Binding Path}"/>
-                                    <TextBlock Text="{Binding Folder}" Style="{StaticResource Dim}" FontSize="11" ToolTip="{Binding Folder}"/>
-                                    <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
+                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"/>
+                                <TextBlock Grid.Column="1" Style="{StaticResource RowIcon}" Text="{Binding Glyph}" ToolTip="{Binding KindText}"/>
+                                <StackPanel Grid.Column="2" Margin="10,0,16,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource RowName}"/>
+                                    <TextBlock Text="{Binding FolderText}" Style="{StaticResource RowDetail}"/>
+                                    <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Margin="0,2,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,14,0">
-                                    <TextBlock Text="{Binding KindText}" Style="{StaticResource Dim}" FontSize="11.5" HorizontalAlignment="Right"/>
-                                    <TextBlock Style="{StaticResource Dim}" FontSize="11.5" HorizontalAlignment="Right">
-                                        <Run Text="{Binding ModifiedText, Mode=OneWay}"/><Run Text=" • "/><Run Text="{Binding AgeText, Mode=OneWay}"/>
-                                    </TextBlock>
-                                </StackPanel>
+                                <TextBlock Grid.Column="3" Text="{Binding AgeText}" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center" ToolTip="{Binding ModifiedText, StringFormat={}{0}}"/>
                                 <TextBlock Grid.Column="4" Text="{Binding SizeText}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
-                                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8DA;" ToolTip="{l:T 'Mostrar no Explorer'}"
+                                <StackPanel Grid.Column="5" Style="{StaticResource RowActions}">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE838;" ToolTip="{l:T 'Mostrar no Explorer'}" AutomationProperties.Name="{l:T 'Mostrar no Explorer'}"
                                             Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8F8;" ToolTip="{l:T 'Nunca sugerir este item (Configurações &gt; Exceções)'}" AutomationProperties.Name="Nunca sugerir"
-                            Command="{Binding DataContext.NeverSuggestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xED1A;" ToolTip="{l:T 'Nunca sugerir este item (Configurações &gt; Exceções)'}" AutomationProperties.Name="{l:T 'Nunca sugerir'}"
+                                            Command="{Binding DataContext.NeverSuggestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
+                <StackPanel Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding Results.Count}" Value="0">
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Results.Count}" Value="0"/>
+                                    <Condition Binding="{Binding Scanned}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
                                     <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
+                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="40" Foreground="{StaticResource Surface3Brush}"/>
-                    <TextBlock Text="{l:T 'Nenhum arquivo com esses filtros'}" FontSize="14" FontWeight="SemiBold" Margin="0,12,0,0" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{l:T 'Diminua o tamanho mínimo, troque a idade ou escolha outra pasta.'}" Style="{StaticResource Dim}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock Text="&#xE8B7;" Style="{StaticResource EmptyIcon}"/>
+                    <TextBlock Text="{l:T 'Nenhum arquivo com esses filtros'}" Style="{StaticResource EmptyTitle}"/>
+                    <TextBlock Text="{l:T 'Diminua o tamanho mínimo, troque a idade ou escolha outra pasta.'}" Style="{StaticResource EmptyText}"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3" Margin="20,12,20,14">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Marcar tudo'}" Command="{Binding SelectAllCommand}"/>
-                <Button Style="{StaticResource GhostButton}" Content="{l:T 'Desmarcar tudo'}" Command="{Binding SelectNoneCommand}"/>
-                <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            </StackPanel>
-            <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" HorizontalAlignment="Right" MinWidth="210" MinHeight="40" AutomationProperties.Name="Mover para a Lixeira">
+        <Grid Grid.Row="3" Margin="24,12,24,16">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Results.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,240,0" ToolTip="{Binding SelectionText}"/>
+            <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" AutomationProperties.Name="{l:T 'Mover para a Lixeira'}" HorizontalAlignment="Right" MinHeight="38" Padding="18,7">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,10,0"/>
+                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0"/>
                     <TextBlock Text="{l:T 'Mover para a Lixeira'}" Foreground="White"/>
                 </StackPanel>
             </Button>

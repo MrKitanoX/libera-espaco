@@ -6,12 +6,15 @@ using LiberaEspaco.Native;
 
 namespace LiberaEspaco.Services;
 
-/// <summary>Um alvo de limpeza: pasta cujo conteúdo é apagado (ou arquivos por padrão).</summary>
-public sealed record CleanTarget(string Path, string Pattern = "*", bool Recursive = true, double MinAgeHours = 0, bool DeleteRoot = false);
+/// <summary>
+/// Um alvo de limpeza: pasta cujo conteúdo é apagado (ou arquivos por padrão). Os arquivos cobertos por <paramref name="Except"/>
+/// ficam de fora: pertencem a outra categoria e não podem ser contados duas vezes.
+/// </summary>
+public sealed record CleanTarget(string Path, string Pattern = "*", bool Recursive = true, double MinAgeHours = 0, bool DeleteRoot = false, CleanTarget? Except = null);
 
 public enum CleanupKind { Files, RecycleBin, WindowsUpdate, DeliveryOptimization, ComponentStore, RestorePoints, ElevatedFolders }
 
-public sealed class CleanupCategory : ObservableObject
+public sealed class CleanupCategory : ObservableObject, ICheckable
 {
     public string Id { get; init; } = "";
     private readonly string _group = "";
@@ -35,17 +38,28 @@ public sealed class CleanupCategory : ObservableObject
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 
     private long _sizeBytes;
-    public long SizeBytes { get => _sizeBytes; set { if (Set(ref _sizeBytes, value)) OnPropertyChanged(nameof(SizeText)); } }
+    public long SizeBytes { get => _sizeBytes; set { if (Set(ref _sizeBytes, value)) SizeChanged(); } }
 
     private int _fileCount;
-    public int FileCount { get => _fileCount; set { if (Set(ref _fileCount, value)) OnPropertyChanged(nameof(SizeText)); } }
+    public int FileCount { get => _fileCount; set { if (Set(ref _fileCount, value)) SizeChanged(); } }
 
     private bool _isScanning;
-    public bool IsScanning { get => _isScanning; set { if (Set(ref _isScanning, value)) OnPropertyChanged(nameof(SizeText)); } }
+    public bool IsScanning { get => _isScanning; set { if (Set(ref _isScanning, value)) SizeChanged(); } }
+
+    private bool _analyzed;
+    /// <summary>Já foi medida: antes disso, 0 não quer dizer "vazio".</summary>
+    public bool Analyzed { get => _analyzed; set { if (Set(ref _analyzed, value)) SizeChanged(); } }
 
     private string _countLabel = "";
-    /// <summary>Texto alternativo da contagem (ex.: "3 pontos de restauração").</summary>
-    public string CountLabel { get => _countLabel; set { if (Set(ref _countLabel, value)) OnPropertyChanged(nameof(SizeText)); } }
+    /// <summary>Texto alternativo da contagem (ex.: "2 de 3 pontos serão apagados").</summary>
+    public string CountLabel { get => _countLabel; set { if (Set(ref _countLabel, value)) SizeChanged(); } }
+
+    private void SizeChanged()
+    {
+        OnPropertyChanged(nameof(SizeLabel));
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(SizeText));
+    }
 
     private string _status = "";
     public string Status { get => _status; set => Set(ref _status, value); }
@@ -54,17 +68,26 @@ public sealed class CleanupCategory : ObservableObject
     public bool Failed { get => _failed; set => Set(ref _failed, value); }
 
     public bool IsAvailable => !RequiresAdmin || ViewModels.MainViewModel.IsElevated;
-    public string SizeText
+    public bool CanCheck => IsAvailable;
+
+    /// <summary>Tamanho, ou o motivo de ainda não haver um.</summary>
+    public string SizeLabel
     {
         get
         {
             if (IsScanning) return L.T("analisando…");
-            if (SizeUnknown) return L.T("calculado ao limpar");
-            if (CountLabel.Length > 0) return (SizeBytes > 0 ? Format.Bytes(SizeBytes) + " • " : "") + CountLabel;
-            if (SizeBytes == 0 && FileCount == 0) return L.T("vazio");
-            return Format.Bytes(SizeBytes) + (FileCount > 0 ? " • " + FileCount + (FileCount == 1 ? L.T(" arquivo") : L.T(" arquivos")) : "");
+            if (SizeUnknown) return IsAvailable ? L.T("calculado ao limpar") : "";
+            if (SizeBytes > 0) return Format.Bytes(SizeBytes);
+            if (!IsAvailable && FileCount == 0) return ""; // sem administrador a pasta não pode ser lida: CountText explica
+            if (!Analyzed) return L.T("não informado");
+            if (CountLabel.Length > 0) return "";
+            return FileCount == 0 ? L.T("vazio") : Format.Bytes(0);
         }
     }
+
+    public string CountText => IsScanning ? "" : !IsAvailable ? L.T("requer administrador") : CountLabel.Length > 0 ? CountLabel : FileCount > 0 ? L.P(FileCount, "{0:N0} arquivo", "{0:N0} arquivos") : "";
+
+    public string SizeText => SizeLabel.Length > 0 && CountText.Length > 0 ? SizeLabel + " • " + CountText : SizeLabel + CountText;
 }
 
 public sealed class CleanupResult
@@ -72,6 +95,15 @@ public sealed class CleanupResult
     public long BytesFreed { get; set; }
     public int FilesDeleted { get; set; }
     public int FilesSkipped { get; set; }
+    /// <summary>Interrompida pelo usuário: os números são do que chegou a ser apagado.</summary>
+    public bool Canceled { get; set; }
+
+    internal void Add(CleanupResult r)
+    {
+        BytesFreed += r.BytesFreed;
+        FilesDeleted += r.FilesDeleted;
+        FilesSkipped += r.FilesSkipped;
+    }
 }
 
 public static class CleanupService
@@ -96,6 +128,8 @@ public static class CleanupService
     public static List<CleanupCategory> BuildCategories()
     {
         var profiles = BrowserProfiles();
+        var temp = Path.GetTempPath().TrimEnd('\\');
+        var oldLogs = new CleanTarget(temp, "*.log", Recursive: false, MinAgeHours: 24 * 7);
         var list = new List<CleanupCategory>
         {
             // ---------------------------------------------------------------- temporários
@@ -103,7 +137,7 @@ public static class CleanupService
             {
                 Id = "user-temp", Group = GroupTemp, Name = "Arquivos temporários do usuário", Glyph = "\uE8B7",
                 Description = "%TEMP%: sobras de instaladores, extrações e programas. Arquivos criados na última hora são preservados.",
-                Targets = [new CleanTarget(Path.GetTempPath().TrimEnd('\\'), MinAgeHours: 1)]
+                Targets = [new CleanTarget(temp, MinAgeHours: 1, Except: oldLogs)]
             },
             new()
             {
@@ -114,13 +148,8 @@ public static class CleanupService
             new()
             {
                 Id = "logs", Group = GroupTemp, Name = "Logs antigos de instaladores", Glyph = "\uE9D9",
-                Description = "Logs .log soltos em %TEMP% e logs do Windows Installer com mais de 7 dias.",
-                Targets =
-                [
-                    new CleanTarget(Path.GetTempPath().TrimEnd('\\'), "*.log", Recursive: false, MinAgeHours: 24 * 7),
-                    new CleanTarget(Path.GetTempPath().TrimEnd('\\'), "MSI*.LOG", Recursive: false, MinAgeHours: 24 * 7),
-                    new CleanTarget(Path.GetTempPath().TrimEnd('\\'), "dd_*.log", Recursive: false, MinAgeHours: 24 * 7),
-                ]
+                Description = "Arquivos .log soltos em %TEMP%, inclusive os do Windows Installer, com mais de 7 dias.",
+                Targets = [oldLogs]
             },
 
             // ---------------------------------------------------------------- navegadores
@@ -133,12 +162,8 @@ public static class CleanupService
             new()
             {
                 Id = "inetcache", Group = GroupBrowsers, Name = "Cache de Internet do Windows", Glyph = "\uE701",
-                Description = "INetCache e WebCache usados por componentes do sistema (Explorer, apps antigos).",
-                Targets =
-                [
-                    new CleanTarget(Path.Combine(LocalAppData, "Microsoft", "Windows", "INetCache")),
-                    new CleanTarget(Path.Combine(LocalAppData, "Microsoft", "Windows", "INetCookies", "Low")),
-                ]
+                Description = "INetCache, usado por componentes do sistema (Explorer, apps antigos).",
+                Targets = [new CleanTarget(Path.Combine(LocalAppData, "Microsoft", "Windows", "INetCache"))]
             },
 
             // ---------------------------------------------------------------- privacidade (desmarcados)
@@ -169,31 +194,77 @@ public static class CleanupService
             new()
             {
                 Id = "apps", Group = GroupApps, Name = "Cache de aplicativos", Glyph = "\uE7FC",
-                Description = "Discord, Spotify, Steam (páginas web), Teams, Slack, WhatsApp, Telegram, Epic Games. Os apps recriam o cache ao abrir.",
+                Description = "Discord, Steam (páginas web), Teams, Slack, VS Code, WhatsApp, Telegram, Epic Games. Os apps recriam o cache ao abrir. Logins e configurações ficam.",
                 Targets = AppCacheTargets()
             },
             new()
             {
+                Id = "app-logs", Group = GroupApps, Name = "Logs de aplicativos", Glyph = "\uE9D9",
+                Description = "Registros do Discord, Steam, Teams, Slack, VS Code e Epic Games com mais de 7 dias. Só servem para diagnosticar problemas.",
+                Targets = AppLogTargets()
+            },
+            new()
+            {
+                Id = "spotify", Group = GroupApps, Name = "Músicas em cache do Spotify", Glyph = "\uE8D6", DefaultSelected = false,
+                Description = "Trechos já ouvidos e músicas baixadas para ouvir sem internet. O login fica.",
+                Warning = "As músicas baixadas no Spotify precisarão ser baixadas de novo.",
+                Targets =
+                [
+                    new CleanTarget(Path.Combine(LocalAppData, "Spotify", "Storage")),
+                    new CleanTarget(Path.Combine(LocalAppData, "Spotify", "Data")),
+                    .. ChromiumCache(Path.Combine(LocalAppData, "Spotify", "Browser")),
+                ]
+            },
+            new()
+            {
+                Id = "adobe-media", Group = GroupApps, Name = "Cache de mídia da Adobe", Glyph = "\uE714", DefaultSelected = false,
+                Description = "Prévias de áudio e vídeo do Premiere e do After Effects. Os programas geram tudo de novo ao abrir cada projeto.",
+                Targets =
+                [
+                    new CleanTarget(Path.Combine(RoamingAppData, "Adobe", "Common", "Media Cache Files")),
+                    new CleanTarget(Path.Combine(LocalAppData, "Adobe", "Common", "Media Cache Files")),
+                ]
+            },
+            new()
+            {
+                Id = "nvidia-installers", Group = GroupApps, Name = "Instaladores de driver da NVIDIA", Glyph = "\uE950", DefaultSelected = false, RequiresAdmin = true,
+                Description = "Pacotes de driver já baixados e extraídos pelo NVIDIA App e pelo instalador. O driver instalado continua funcionando.",
+                Warning = "Para reinstalar o driver da NVIDIA será preciso baixá-lo de novo.",
+                Targets =
+                [
+                    // só os pacotes: Installer2 (Program Files) é usado para desinstalar o driver e não entra
+                    new CleanTarget(Path.Combine(SystemDrive, "NVIDIA", "DisplayDriver"), MinAgeHours: 24),
+                    new CleanTarget(Path.Combine(ProgramData, "NVIDIA Corporation", "NVIDIA App", "UpdateFramework", "ota-artifacts", "grd"), MinAgeHours: 24),
+                    new CleanTarget(Path.Combine(ProgramData, "NVIDIA Corporation", "NVIDIA App", "UpdateFramework", "ota-artifacts", "crd"), MinAgeHours: 24),
+                    new CleanTarget(Path.Combine(ProgramData, "NVIDIA Corporation", "Downloader"), "*.exe", MinAgeHours: 24),
+                ]
+            },
+            new()
+            {
                 Id = "shaders", Group = GroupApps, Name = "Cache de shaders (GPU)", Glyph = "\uE7F4", DefaultSelected = false,
-                Description = "DirectX, NVIDIA e AMD. Libera bastante espaço, mas os jogos recompilam os shaders (engasgos nas primeiras partidas).",
+                Description = "DirectX, NVIDIA, AMD, Intel e Steam. Libera bastante espaço, mas os jogos recompilam os shaders (engasgos nas primeiras partidas).",
                 Warning = "O cache de shaders será apagado: jogos podem engasgar nas primeiras partidas.",
                 Targets =
                 [
                     new CleanTarget(Path.Combine(LocalAppData, "D3DSCache")),
                     new CleanTarget(Path.Combine(LocalAppData, "NVIDIA", "DXCache")),
                     new CleanTarget(Path.Combine(LocalAppData, "NVIDIA", "GLCache")),
+                    new CleanTarget(Path.Combine(LocalLow, "NVIDIA", "DXCache")),
                     new CleanTarget(Path.Combine(LocalLow, "NVIDIA", "PerDriverVersion", "DXCache")),
                     new CleanTarget(Path.Combine(ProgramData, "NVIDIA Corporation", "NV_Cache")),
                     new CleanTarget(Path.Combine(LocalAppData, "AMD", "DxCache")),
                     new CleanTarget(Path.Combine(LocalAppData, "AMD", "DxcCache")),
                     new CleanTarget(Path.Combine(LocalAppData, "AMD", "GLCache")),
                     new CleanTarget(Path.Combine(LocalAppData, "AMD", "VkCache")),
+                    new CleanTarget(Path.Combine(LocalLow, "AMD", "DxCache")),
+                    new CleanTarget(Path.Combine(LocalLow, "Intel", "ShaderCache")),
+                    .. OrphanService.SteamLibraries().Select(lib => new CleanTarget(Path.Combine(lib, "steamapps", "shadercache"))),
                 ]
             },
             new()
             {
                 Id = "devtools", Group = GroupApps, Name = "Cache de ferramentas de desenvolvimento", Glyph = "\uE943", DefaultSelected = false,
-                Description = "npm, pip, NuGet (http-cache), Yarn, Composer e Gradle. Os pacotes são baixados de novo quando necessário.",
+                Description = "npm, pip, uv, NuGet (http-cache), Yarn, Composer, Gradle, Go e Cargo. Os pacotes são baixados de novo quando necessário.",
                 Targets =
                 [
                     new CleanTarget(Path.Combine(LocalAppData, "npm-cache")),
@@ -203,6 +274,9 @@ public static class CleanupService
                     new CleanTarget(Path.Combine(LocalAppData, "Yarn", "Cache")),
                     new CleanTarget(Path.Combine(LocalAppData, "Composer", "files")),
                     new CleanTarget(Path.Combine(UserProfile, ".gradle", "caches")),
+                    new CleanTarget(Path.Combine(LocalAppData, "uv", "cache")),
+                    new CleanTarget(Path.Combine(LocalAppData, "go-build")),
+                    new CleanTarget(Path.Combine(UserProfile, ".cargo", "registry", "cache")),
                 ]
             },
 
@@ -287,8 +361,8 @@ public static class CleanupService
             new()
             {
                 Id = "restore-points", Group = GroupWindows, Name = "Pontos de restauração antigos", Glyph = "\uE81C", RequiresAdmin = true, DefaultSelected = false, Kind = CleanupKind.RestorePoints,
-                Description = "Apaga todos os pontos de restauração, exceto o mais recente.",
-                Warning = "Os pontos de restauração antigos serão apagados (o mais recente é mantido).",
+                Description = "Apaga os pontos de restauração, menos o mais recente de cada unidade.",
+                Warning = "Os pontos de restauração antigos serão apagados (o mais recente de cada unidade é mantido).",
             },
             new()
             {
@@ -368,13 +442,17 @@ public static class CleanupService
                     targets.Add(new CleanTarget(Path.Combine(p.Root, sub)));
                 continue;
             }
+            // o Opera guarda o perfil em Roaming e o cache em Local
+            var dirs = new List<string> { p.Dir };
+            if (p.Dir.StartsWith(RoamingAppData + "\\", StringComparison.OrdinalIgnoreCase)) dirs.Add(LocalAppData + p.Dir[RoamingAppData.Length..]);
+            foreach (var dir in dirs)
             foreach (var sub in new[] { "Cache", "Code Cache", "GPUCache", "Service Worker\\CacheStorage", "Service Worker\\ScriptCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache", "Media Cache" })
-                targets.Add(new CleanTarget(Path.Combine(p.Dir, sub)));
+                targets.Add(new CleanTarget(Path.Combine(dir, sub)));
         }
         foreach (var root in profiles.Where(p => !p.IsFirefox).Select(p => p.Root).Distinct(StringComparer.OrdinalIgnoreCase))
             foreach (var sub in new[] { "ShaderCache", "GrShaderCache", "GraphiteDawnCache" })
                 targets.Add(new CleanTarget(Path.Combine(root, sub)));
-        return targets;
+        return targets.Distinct().ToList(); // no Opera a raiz é o próprio perfil
     }
 
     /// <summary>Arquivos específicos em cada perfil (cookies, histórico…). Caminhos com "\" são relativos ao perfil.</summary>
@@ -394,25 +472,59 @@ public static class CleanupService
         return targets;
     }
 
+    /// <summary>Só as subpastas de cache de um perfil Chromium/Electron. Cookies, logins e Local Storage ficam ao lado e não entram.</summary>
+    private static IEnumerable<CleanTarget> ChromiumCache(string profile) =>
+        new[] { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "ShaderCache" }
+            .Select(sub => new CleanTarget(Path.Combine(profile, sub)));
+
+    private static IEnumerable<string> SubFolders(string dir, string pattern = "*")
+    {
+        try { return Directory.Exists(dir) ? Directory.GetDirectories(dir, pattern) : []; } catch { return []; }
+    }
+
+    private static readonly string[] TeamsPackages = ["MSTeams_8wekyb3d8bbwe", "MicrosoftTeams_8wekyb3d8bbwe"];
+    private static string TeamsData(string package) => Path.Combine(LocalAppData, "Packages", package, "LocalCache", "Microsoft", "MSTeams");
+
     private static List<CleanTarget> AppCacheTargets()
     {
         var t = new List<CleanTarget>();
         foreach (var app in new[] { "discord", "discordcanary", "discordptb", "Code", "Slack", "Teams", "Notion", "Figma", "Postman", "obsidian" })
-            foreach (var sub in new[] { "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache" })
-                t.Add(new CleanTarget(Path.Combine(RoamingAppData, app, sub)));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Spotify", "Storage")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Spotify", "Data")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Spotify", "Browser")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Steam", "htmlcache")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Packages", "MicrosoftTeams_8wekyb3d8bbwe", "LocalCache", "Microsoft", "MSTeams", "EBWebView", "Default", "Cache")));
+            t.AddRange(ChromiumCache(Path.Combine(RoamingAppData, app)));
+        t.Add(new CleanTarget(Path.Combine(RoamingAppData, "Code", "CachedData")));
+        t.Add(new CleanTarget(Path.Combine(RoamingAppData, "Code", "CachedExtensionVSIXs")));
+        // o htmlcache da Steam e o webcache da Epic são perfis de navegador completos: apagar tudo tiraria o login das páginas
+        var steamWeb = Path.Combine(LocalAppData, "Steam", "htmlcache");
+        t.AddRange(ChromiumCache(steamWeb));
+        t.AddRange(ChromiumCache(Path.Combine(steamWeb, "Default")));
+        foreach (var web in SubFolders(Path.Combine(LocalAppData, "EpicGamesLauncher", "Saved"), "webcache*"))
+        {
+            t.AddRange(ChromiumCache(web));
+            t.AddRange(ChromiumCache(Path.Combine(web, "Default")));
+        }
+        foreach (var package in TeamsPackages)
+            foreach (var profile in SubFolders(Path.Combine(TeamsData(package), "EBWebView")))
+                t.AddRange(ChromiumCache(profile));
         t.Add(new CleanTarget(Path.Combine(LocalAppData, "Microsoft", "Teams", "Cache")));
         t.Add(new CleanTarget(Path.Combine(LocalAppData, "WhatsApp", "Cache")));
         t.Add(new CleanTarget(Path.Combine(RoamingAppData, "Telegram Desktop", "tdata", "user_data", "cache")));
         t.Add(new CleanTarget(Path.Combine(RoamingAppData, "Telegram Desktop", "tdata", "user_data", "media_cache")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "EpicGamesLauncher", "Saved", "webcache")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "EpicGamesLauncher", "Saved", "webcache_4430")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Adobe", "Common", "Media Cache Files")));
-        t.Add(new CleanTarget(Path.Combine(LocalAppData, "Microsoft", "Office", "16.0", "OfficeFileCache")));
+        // o OfficeFileCache fica de fora de propósito: guarda alterações ainda não enviadas ao OneDrive/SharePoint
+        return t;
+    }
+
+    private static List<CleanTarget> AppLogTargets()
+    {
+        const double week = 24 * 7;
+        var t = new List<CleanTarget>();
+        foreach (var app in new[] { "discord", "discordcanary", "discordptb", "Code", "Slack" })
+            t.Add(new CleanTarget(Path.Combine(RoamingAppData, app, "logs"), MinAgeHours: week));
+        foreach (var package in TeamsPackages) t.Add(new CleanTarget(Path.Combine(TeamsData(package), "Logs"), MinAgeHours: week));
+        t.Add(new CleanTarget(Path.Combine(LocalAppData, "EpicGamesLauncher", "Saved", "Logs"), MinAgeHours: week));
+        if (OrphanService.SteamFolder() is { Length: > 0 } steam)
+        {
+            t.Add(new CleanTarget(Path.Combine(steam, "logs"), MinAgeHours: week));
+            t.Add(new CleanTarget(Path.Combine(steam, "dumps"), MinAgeHours: week));
+        }
         return t;
     }
 
@@ -474,13 +586,9 @@ public static class CleanupService
                     case CleanupKind.ComponentStore:
                         break;
                     case CleanupKind.RestorePoints:
-                    {
-                        var (n, used) = RestorePointInfo();
-                        bytes = used;
-                        c.CountLabel = n == 0 ? L.T("nenhum ponto") : n == 1 ? L.T("1 ponto (será mantido)") : n + L.T(" pontos, ") + (n - 1) + L.T(" a apagar");
-                        if (n <= 1) bytes = 0;
+                        // o Windows só informa o espaço total dos pontos, não o de cada um: nada de estimar quanto será liberado
+                        if (c.IsAvailable) c.CountLabel = RestorePointLabel(RestorePointInfo());
                         break;
-                    }
                     default:
                         foreach (var t in c.Targets)
                             foreach (var f in EnumerateTargetFiles(t))
@@ -492,16 +600,21 @@ public static class CleanupService
                 }
                 c.SizeBytes = bytes;
                 c.FileCount = count;
+                c.Analyzed = true;
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { Log.Warn("Análise de '" + c.Name + "' falhou: " + ex.Message); }
+            catch (Exception ex)
+            {
+                c.Analyzed = false;
+                Log.Warn("Análise de '" + c.Name + "' falhou: " + ex.Message);
+            }
             finally { c.IsScanning = false; }
         }
     }, ct);
 
-    private static IEnumerable<FileInfo> EnumerateTargetFiles(CleanTarget t)
+    internal static IEnumerable<FileInfo> EnumerateTargetFiles(CleanTarget t)
     {
-        if (!Directory.Exists(t.Path)) yield break;
+        if (!Directory.Exists(t.Path) || (t.DeleteRoot && IsLink(t.Path))) yield break;
         IEnumerable<FileInfo> files;
         try
         {
@@ -509,24 +622,46 @@ public static class CleanupService
             {
                 RecurseSubdirectories = t.Recursive,
                 IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint,
+                AttributesToSkip = FileAttributes.ReparsePoint, // não entra em junções nem segue links
                 MatchType = MatchType.Simple
             });
         }
         catch { yield break; }
 
-        var cutoff = DateTime.UtcNow.AddHours(-t.MinAgeHours);
+        var now = DateTime.UtcNow;
         foreach (var f in files)
         {
-            if (ExclusionService.IsExcluded(f.FullName)) continue;
-            if (t.MinAgeHours > 0)
-            {
-                DateTime w;
-                try { w = f.LastWriteTimeUtc; } catch { continue; }
-                if (w > cutoff) continue;
-            }
+            if (ExclusionService.IsExcluded(f.FullName) || !IsOldEnough(f, t.MinAgeHours, now)) continue;
+            if (t.Except is { } other && Covers(other, f, now)) continue;
             yield return f;
         }
+    }
+
+    /// <summary>
+    /// Vale a data mais nova entre criação e alteração: um arquivo recém-extraído de um .zip mantém a data antiga de alteração,
+    /// e o instalador que acabou de criá-lo ainda precisa dele.
+    /// </summary>
+    private static bool IsOldEnough(FileSystemInfo f, double hours, DateTime nowUtc)
+    {
+        if (hours <= 0) return true;
+        try
+        {
+            var limit = nowUtc.AddHours(-hours);
+            return f.LastWriteTimeUtc <= limit && f.CreationTimeUtc <= limit;
+        }
+        catch { return false; }
+    }
+
+    private static bool Covers(CleanTarget t, FileInfo f, DateTime nowUtc)
+    {
+        var dir = f.DirectoryName ?? "";
+        var inside = dir.Equals(t.Path, StringComparison.OrdinalIgnoreCase) || (t.Recursive && dir.StartsWith(t.Path + "\\", StringComparison.OrdinalIgnoreCase));
+        return inside && System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(t.Pattern, f.Name) && IsOldEnough(f, t.MinAgeHours, nowUtc);
+    }
+
+    private static bool IsLink(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; } catch { return false; }
     }
 
     // ------------------------------------------------------------------------------------------------ limpeza
@@ -536,47 +671,54 @@ public static class CleanupService
         var total = new CleanupResult();
         foreach (var c in categories)
         {
-            ct.ThrowIfCancellationRequested();
+            if (ct.IsCancellationRequested) { total.Canceled = true; break; }
             progress?.Report(L.T("Limpando: ") + c.Name);
+            // r é preenchido aos poucos: se o usuário cancelar no meio, o que já foi apagado continua contado
+            var r = new CleanupResult();
             try
             {
-                var r = c.Kind switch
+                switch (c.Kind)
                 {
-                    CleanupKind.RecycleBin => EmptyRecycleBin(),
-                    CleanupKind.WindowsUpdate => CleanWindowsUpdate(c, progress, ct),
-                    CleanupKind.DeliveryOptimization => CleanDeliveryOptimization(c, progress, ct),
-                    CleanupKind.ComponentStore => CleanComponentStore(progress, ct),
-                    CleanupKind.RestorePoints => DeleteOldRestorePoints(),
-                    CleanupKind.ElevatedFolders => CleanElevatedFolders(c, progress, ct),
-                    _ => CleanTargets(c, progress, ct)
-                };
-                total.BytesFreed += r.BytesFreed;
-                total.FilesDeleted += r.FilesDeleted;
-                total.FilesSkipped += r.FilesSkipped;
+                    case CleanupKind.RecycleBin: EmptyRecycleBin(r); break;
+                    case CleanupKind.WindowsUpdate: CleanWindowsUpdate(c, r, progress, ct); break;
+                    case CleanupKind.DeliveryOptimization: CleanDeliveryOptimization(c, r, progress, ct); break;
+                    case CleanupKind.ComponentStore: CleanComponentStore(r, progress, ct); break;
+                    case CleanupKind.RestorePoints: DeleteOldRestorePoints(r); break;
+                    case CleanupKind.ElevatedFolders: CleanElevatedFolders(c, r, progress, ct); break;
+                    default: CleanTargets(c, r, progress, ct); break;
+                }
                 c.Status = r.FilesDeleted == 0 && r.FilesSkipped == 0 && r.BytesFreed == 0
                     ? L.T("Nada a limpar")
-                    : Format.Bytes(r.BytesFreed) + L.T(" liberados") + (r.FilesSkipped > 0 ? " • " + r.FilesSkipped + L.T(" em uso (pulados)") : "");
+                    : Format.Bytes(r.BytesFreed) + L.T(" liberados") + (r.FilesSkipped > 0 ? " • " + SkippedText(r.FilesSkipped) : "");
                 c.Failed = false;
-                c.SizeBytes = Math.Max(0, c.SizeBytes - r.BytesFreed);
-                c.FileCount = Math.Max(0, c.FileCount - r.FilesDeleted);
                 if (c.Kind == CleanupKind.RestorePoints) c.CountLabel = "";
                 c.IsSelected = false;
                 Log.Info("Limpeza '" + c.Name + "': " + c.Status);
             }
-            catch (OperationCanceledException) { throw; }
+            catch (OperationCanceledException)
+            {
+                total.Canceled = true;
+                c.Status = L.T("Cancelada: ") + Format.Bytes(r.BytesFreed) + L.T(" liberados");
+                Log.Info("Limpeza '" + c.Name + "' cancelada pelo usuário: " + Format.Bytes(r.BytesFreed) + " liberados.");
+            }
             catch (Exception ex)
             {
                 c.Status = L.T("Falhou: ") + ex.Message;
                 c.Failed = true;
                 Log.Error("Limpeza '" + c.Name + "' falhou", ex);
             }
+            total.Add(r);
+            c.SizeBytes = Math.Max(0, c.SizeBytes - r.BytesFreed);
+            c.FileCount = Math.Max(0, c.FileCount - r.FilesDeleted);
+            if (total.Canceled) break;
         }
         return total;
-    }, ct);
+    });
 
-    private static CleanupResult CleanTargets(CleanupCategory c, IProgress<string>? progress, CancellationToken ct)
+    public static string SkippedText(int n) => L.P(n, "{0:N0} pulado (em uso ou sem permissão)", "{0:N0} pulados (em uso ou sem permissão)");
+
+    private static void CleanTargets(CleanupCategory c, CleanupResult r, IProgress<string>? progress, CancellationToken ct)
     {
-        var r = new CleanupResult();
         foreach (var t in c.Targets)
         {
             if (!Directory.Exists(t.Path)) continue;
@@ -596,25 +738,31 @@ public static class CleanupService
                 }
                 catch { r.FilesSkipped++; }
             }
-            if (t.Recursive) RemoveEmptyDirectories(t.Path, deleteRoot: t.DeleteRoot);
+            if (t.Recursive) RemoveEmptyDirectories(t.Path, t, isRoot: true);
         }
-        return r;
     }
 
-    private static void RemoveEmptyDirectories(string root, bool deleteRoot)
+    /// <summary>Apaga as pastas que ficaram vazias. Junções nunca são seguidas: só em pastas apagadas por inteiro o link (não o destino) é removido.</summary>
+    private static void RemoveEmptyDirectories(string dir, CleanTarget t, bool isRoot)
     {
         try
         {
-            foreach (var d in Directory.EnumerateDirectories(root))
+            if (ExclusionService.IsExcluded(dir)) return;
+            if (IsLink(dir))
             {
-                if ((new DirectoryInfo(d).Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                RemoveEmptyDirectories(d, deleteRoot: true);
+                if (t.DeleteRoot) Directory.Delete(dir, false);
+                return;
             }
-            if (deleteRoot && !Directory.EnumerateFileSystemEntries(root).Any())
-            {
-                try { new DirectoryInfo(root).Attributes = FileAttributes.Directory; } catch { }
-                Directory.Delete(root);
-            }
+            foreach (var d in Directory.GetDirectories(dir)) RemoveEmptyDirectories(d, t, isRoot: false);
+            if (t.DeleteRoot)
+                foreach (var f in Directory.GetFiles(dir)) if (IsLink(f) && !ExclusionService.IsExcluded(f)) File.Delete(f);
+            if (isRoot && !t.DeleteRoot) return;
+            var info = new DirectoryInfo(dir);
+            // pasta recém-criada: algum programa pode estar prestes a usá-la (a data de alteração muda quando apagamos o que há dentro)
+            if (t.MinAgeHours > 0 && info.CreationTimeUtc > DateTime.UtcNow.AddHours(-t.MinAgeHours)) return;
+            if (info.EnumerateFileSystemInfos().Any()) return;
+            try { info.Attributes = FileAttributes.Directory; } catch { }
+            Directory.Delete(dir);
         }
         catch { }
     }
@@ -624,39 +772,48 @@ public static class CleanupService
         try { return new DriveInfo(SystemDrive).AvailableFreeSpace; } catch { return 0; }
     }
 
-    private static CleanupResult CleanWindowsUpdate(CleanupCategory c, IProgress<string>? progress, CancellationToken ct)
+    // caminho completo: um executável com o mesmo nome ao lado do app não pode ser chamado como administrador
+    private static readonly string Net = Path.Combine(Environment.SystemDirectory, "net.exe");
+    private static readonly string PowerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+    private const string PsArgs = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ";
+
+    /// <summary>Para o serviço e diz se é preciso iniciá-lo depois (o net.exe devolve 2 quando ele já estava parado).</summary>
+    private static bool StopService(string name) => ProcessUtil.Run(Net, "stop " + name + " /y", 60000).ExitCode != 2;
+
+    private static void CleanWindowsUpdate(CleanupCategory c, CleanupResult r, IProgress<string>? progress, CancellationToken ct)
     {
-        ProcessUtil.Run("net.exe", "stop wuauserv /y", 60000);
-        ProcessUtil.Run("net.exe", "stop bits /y", 60000);
-        try { return CleanTargets(c, progress, ct); }
+        var wu = StopService("wuauserv");
+        var bits = StopService("bits");
+        try { CleanTargets(c, r, progress, ct); }
         finally
         {
-            ProcessUtil.Run("net.exe", "start bits", 60000);
-            ProcessUtil.Run("net.exe", "start wuauserv", 60000);
+            if (bits) ProcessUtil.Run(Net, "start bits", 60000);
+            if (wu) ProcessUtil.Run(Net, "start wuauserv", 60000);
         }
     }
 
-    private static CleanupResult CleanDeliveryOptimization(CleanupCategory c, IProgress<string>? progress, CancellationToken ct)
+    private static void CleanDeliveryOptimization(CleanupCategory c, CleanupResult r, IProgress<string>? progress, CancellationToken ct)
     {
         var before = FreeSpace();
         progress?.Report(L.T("Limpando: ") + c.Name + L.T(" (pelo próprio Windows)"));
-        var (code, output) = ProcessUtil.Run("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Delete-DeliveryOptimizationCache -Force -ErrorAction Stop\"", 300000);
-        if (code != 0)
+        var (code, output) = ProcessUtil.Run(PowerShell, PsArgs + "\"Delete-DeliveryOptimizationCache -Force -ErrorAction Stop\"", 300000);
+        if (code == 0)
         {
-            Log.Warn("Delete-DeliveryOptimizationCache falhou (" + output.Trim() + "); apagando a pasta diretamente.");
-            ProcessUtil.Run("net.exe", "stop dosvc /y", 60000);
-            try { return CleanTargets(c, progress, ct); }
-            finally { ProcessUtil.Run("net.exe", "start dosvc", 60000); }
+            r.BytesFreed = Math.Max(0, FreeSpace() - before);
+            r.FilesDeleted = c.FileCount;
+            return;
         }
-        return new CleanupResult { BytesFreed = Math.Max(0, FreeSpace() - before), FilesDeleted = c.FileCount };
+        Log.Warn("Delete-DeliveryOptimizationCache falhou (" + output.Trim() + "); apagando a pasta diretamente.");
+        var restart = StopService("dosvc");
+        try { CleanTargets(c, r, progress, ct); }
+        finally { if (restart) ProcessUtil.Run(Net, "start dosvc", 60000); }
     }
 
-    private static CleanupResult CleanComponentStore(IProgress<string>? progress, CancellationToken ct)
+    private static void CleanComponentStore(CleanupResult r, IProgress<string>? progress, CancellationToken ct)
     {
         var before = FreeSpace();
         progress?.Report(L.T("DISM: limpando o repositório de componentes (pode levar vários minutos)…"));
-        var psi = new ProcessStartInfo("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart")
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "dism.exe"), "/Online /Cleanup-Image /StartComponentCleanup /NoRestart")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -685,47 +842,57 @@ public static class CleanupService
             }
         }
         if (p.ExitCode != 0 && p.ExitCode != 3010) throw new InvalidOperationException(L.T("DISM retornou o código ") + p.ExitCode);
-        return new CleanupResult { BytesFreed = Math.Max(0, FreeSpace() - before) };
+        r.BytesFreed = Math.Max(0, FreeSpace() - before);
     }
 
-    private static CleanupResult CleanElevatedFolders(CleanupCategory c, IProgress<string>? progress, CancellationToken ct)
+    private static void CleanElevatedFolders(CleanupCategory c, CleanupResult r, IProgress<string>? progress, CancellationToken ct)
     {
-        var before = FreeSpace();
-        var r = new CleanupResult();
         foreach (var t in c.Targets)
         {
             if (!Directory.Exists(t.Path)) continue;
             progress?.Report(L.T("Tomando posse de ") + t.Path + "…");
-            FsOwnership.TakeRecursive(t.Path, ct);
+            if (!IsLink(t.Path)) FsOwnership.TakeRecursive(t.Path, ct);
             progress?.Report(L.T("Apagando ") + t.Path + "…");
-            var inner = CleanTargets(new CleanupCategory { Name = c.Name, Targets = [t] }, progress, ct);
-            r.FilesDeleted += inner.FilesDeleted;
-            r.FilesSkipped += inner.FilesSkipped;
+            CleanTargets(new CleanupCategory { Name = c.Name, Targets = [t] }, r, progress, ct);
         }
-        r.BytesFreed = Math.Max(0, FreeSpace() - before);
-        return r;
     }
 
     // ------------------------------------------------------------------------------------------------ pontos de restauração
 
-    private static (int Count, long UsedBytes) RestorePointInfo()
+    // Só cópias de sombra de pontos de restauração (as de programas de backup não são "client accessible").
+    // Cada ponto tem uma cópia por unidade protegida: a mais recente de CADA unidade fica.
+    private const string RestoreList =
+        "$all=@(Get-CimInstance Win32_ShadowCopy -ErrorAction Stop | Where-Object { $_.ClientAccessible -and $_.Persistent }); " +
+        "$old=@($all | Group-Object VolumeName | ForEach-Object { $_.Group | Sort-Object InstallDate | Select-Object -SkipLast 1 }); ";
+
+    /// <summary>(total, a apagar), ou null se o Windows não respondeu.</summary>
+    private static (int Total, int Old)? RestorePointInfo()
     {
-        var (code, output) = ProcessUtil.Run("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$c=@(Get-CimInstance Win32_ShadowCopy -ErrorAction SilentlyContinue).Count; $u=(Get-CimInstance Win32_ShadowStorage -ErrorAction SilentlyContinue | Measure-Object -Property UsedSpace -Sum).Sum; Write-Output ($c.ToString() + ';' + [int64]$u)\"", 60000);
-        if (code != 0) return (0, 0);
-        var line = output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Contains(';')) ?? "";
-        var parts = line.Split(';');
-        return parts.Length == 2 && int.TryParse(parts[0], out var n) && long.TryParse(parts[1], out var used) ? (n, used) : (0, 0);
+        var (code, output) = ProcessUtil.Run(PowerShell, PsArgs + "\"" + RestoreList + "Write-Output ($all.Count.ToString() + ';' + $old.Count)\"", 60000);
+        return code == 0 ? ParseRestorePoints(output) : null;
     }
 
-    private static CleanupResult DeleteOldRestorePoints()
+    internal static (int Total, int Old)? ParseRestorePoints(string output)
+    {
+        var parts = (output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Contains(';')) ?? "").Split(';');
+        return parts.Length == 2 && int.TryParse(parts[0], out var total) && int.TryParse(parts[1], out var old) ? (total, old) : null;
+    }
+
+    internal static string RestorePointLabel((int Total, int Old)? info) => info switch
+    {
+        null => L.T("não informado"),
+        { Total: 0 } => L.T("nenhum ponto"),
+        { Old: 0 } => L.T("nada a apagar"),
+        var (total, old) => L.F("{0} de {1} serão apagados", old, total)
+    };
+
+    private static void DeleteOldRestorePoints(CleanupResult r)
     {
         var before = FreeSpace();
-        var (code, output) = ProcessUtil.Run("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"$all=@(Get-CimInstance Win32_ShadowCopy | Sort-Object InstallDate); if ($all.Count -gt 1) { $old=$all | Select-Object -First ($all.Count-1); $old | Remove-CimInstance; Write-Output $old.Count } else { Write-Output 0 }\"", 300000);
+        var (code, output) = ProcessUtil.Run(PowerShell, PsArgs + "\"" + RestoreList + "$old | Remove-CimInstance -ErrorAction Stop; Write-Output $old.Count\"", 300000);
         if (code != 0) throw new InvalidOperationException(output.Trim());
-        var removed = int.TryParse(output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0), out var n) ? n : 0;
-        return new CleanupResult { FilesDeleted = removed, BytesFreed = Math.Max(0, FreeSpace() - before) };
+        r.FilesDeleted = int.TryParse(output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0), out var n) ? n : 0;
+        r.BytesFreed = Math.Max(0, FreeSpace() - before);
     }
 
     // ------------------------------------------------------------------------------------------------ lixeira
@@ -752,12 +919,13 @@ public static class CleanupService
         catch { return (0, 0); }
     }
 
-    private static CleanupResult EmptyRecycleBin()
+    private static void EmptyRecycleBin(CleanupResult r)
     {
         var (bytes, items) = RecycleBinInfo();
-        if (items == 0) return new CleanupResult();
+        if (items == 0) return;
         var hr = SHEmptyRecycleBinW(IntPtr.Zero, null, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
         if (hr != 0 && hr != unchecked((int)0x8000FFFF)) throw new InvalidOperationException("SHEmptyRecycleBin retornou 0x" + hr.ToString("X8"));
-        return new CleanupResult { BytesFreed = bytes, FilesDeleted = items };
+        r.BytesFreed = bytes;
+        r.FilesDeleted = items;
     }
 }

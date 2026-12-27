@@ -34,11 +34,13 @@ public sealed class DiskNode : ObservableObject
 
     public double PercentOfParent => Parent is null || Parent.Size <= 0 ? 100 : Size * 100.0 / Parent.Size;
     public string SizeText => Format.Bytes(Size);
-    public string PercentText => PercentOfParent >= 0.1 ? PercentOfParent.ToString("0.0") + "%" : "<0,1%";
+    public string PercentText => PercentOfParent >= 0.1 ? PercentOfParent.ToString("0.0") + "%" : "<" + 0.1.ToString("0.0") + "%";
     public string Detail => IsAggregate ? L.T("arquivos menores desta pasta")
         : IsDirectory ? FileCount.ToString("N0") + L.T(" arquivos") + (FolderCount > 0 ? " • " + FolderCount.ToString("N0") + L.T(" pastas") : "")
         : Modified.ToString("dd/MM/yyyy");
     public string Glyph => IsAggregate ? "\uE8B7" : IsDirectory ? "\uE8B7" : FileKinds.Glyph(Name);
+    /// <summary>Caminho completo e detalhes, para a dica da linha.</summary>
+    public string Hint => FullPath + "\n" + Detail;
     public bool CanOpen => IsDirectory && !IsAggregate && Children.Count > 0;
 
     public void Refresh()
@@ -48,6 +50,7 @@ public sealed class DiskNode : ObservableObject
         OnPropertyChanged(nameof(PercentOfParent));
         OnPropertyChanged(nameof(PercentText));
         OnPropertyChanged(nameof(Detail));
+        OnPropertyChanged(nameof(Hint));
     }
 }
 
@@ -102,6 +105,17 @@ public static class FileKinds
     public static bool IsCloudPlaceholder(FileAttributes a) => ((int)a & (0x1000 | 0x40000 | 0x400000)) != 0;
 }
 
+public static class PathText
+{
+    /// <summary>Encurta pelo começo, numa barra: o fim do caminho é o que diferencia uma pasta da outra.</summary>
+    public static string Tail(string path, int max = 72)
+    {
+        if (path.Length <= max) return path;
+        var cut = path.IndexOf('\\', path.Length - max);
+        return "…" + (cut >= 0 && cut < path.Length - 1 ? path[cut..] : path[^max..]);
+    }
+}
+
 public sealed class DiskScanProgress
 {
     public long Files;
@@ -113,33 +127,60 @@ public static class DiskService
 {
     private const int MaxFilesPerFolder = 40;
 
-    /// <summary>Pastas que nunca devem ser apagadas pelo analisador, arquivos grandes ou duplicados.</summary>
+    private static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\');
+
+    /// <summary>Pastas do Windows e do perfil: nem elas nem as pastas que as contêm podem ser apagadas.</summary>
+    private static readonly string[] ProtectedFolders = new[]
+        {
+            Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86,
+            Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
+            Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.Desktop,
+            Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyVideos, Environment.SpecialFolder.MyMusic,
+            Environment.SpecialFolder.Programs, Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolder.Startup, Environment.SpecialFolder.CommonStartup,
+        }.Select(Environment.GetFolderPath)
+        .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"))
+        .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages"))
+        .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow"))
+        .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft"))
+        .Where(p => p.Length > 0).Select(p => p.TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    private static readonly HashSet<string> ProtectedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "pagefile.sys", "hiberfil.sys", "swapfile.sys", "DumpStack.log.tmp", "bootmgr", "System Volume Information", "$Recycle.Bin", "WindowsApps", "Recovery"
+    };
+
+    /// <summary>O caminho é a pasta ou está dentro dela ("C:\Windows.old" não está dentro de "C:\Windows").</summary>
+    public static bool IsUnder(string path, string folder)
+    {
+        var f = folder.TrimEnd('\\');
+        return f.Length > 0 && path.StartsWith(f, StringComparison.OrdinalIgnoreCase) && (path.Length == f.Length || path[f.Length] == '\\');
+    }
+
+    public static bool IsInWindowsFolder(string path) => IsUnder(path, Windows);
+
+    /// <summary>Itens que nunca devem ser apagados pelo analisador, arquivos grandes ou duplicados.</summary>
     public static bool IsProtectedForDelete(string path)
     {
         var p = path.TrimEnd('\\');
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        string[] exact =
-        [
-            Path.GetPathRoot(p)?.TrimEnd('\\') ?? "", windows,
-            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            Path.Combine(Path.GetPathRoot(windows) ?? "C:\\", "Users"),
-        ];
-        if (exact.Any(e => e.Length > 0 && p.Equals(e.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) return true;
-        if (p.StartsWith(windows + "\\", StringComparison.OrdinalIgnoreCase)) return true;
-        var name = Path.GetFileName(p);
-        if (name.Equals("pagefile.sys", StringComparison.OrdinalIgnoreCase) || name.Equals("hiberfil.sys", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("swapfile.sys", StringComparison.OrdinalIgnoreCase) || name.Equals("System Volume Information", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("$Recycle.Bin", StringComparison.OrdinalIgnoreCase) || name.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase))
-            return true;
-        return false;
+        var root = Path.GetPathRoot(path)?.TrimEnd('\\') ?? "";
+        if (p.Length == 0 || p.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
+        if (IsInWindowsFolder(p)) return true;
+        // a própria pasta ou uma que a contém: apagar "AppData" ou "Users" levaria junto as pastas protegidas
+        if (ProtectedFolders.Any(f => IsUnder(f, p))) return true;
+        // outros usuários do PC: C:\Users\Fulano
+        if (Path.GetDirectoryName(p) is { } parent && ProtectedFolders.Length > 0
+            && parent.Equals(Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), StringComparison.OrdinalIgnoreCase)) return true;
+        // itens de sistema na raiz da unidade, e tudo que está dentro deles
+        var rest = p.Length > root.Length ? p[root.Length..].TrimStart('\\') : "";
+        var first = rest.Split('\\', 2)[0];
+        return ProtectedNames.Contains(first) || p.Split('\\').Any(s => s.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
     }
 
     public static Task<DiskNode> ScanAsync(string root, DiskScanProgress progress, CancellationToken ct) => Task.Run(() =>
     {
         var rootInfo = new DirectoryInfo(root);
+        if (!rootInfo.Exists) throw new DirectoryNotFoundException(L.F("A pasta {0} não existe ou não pode ser lida.", root));
         var node = new DiskNode { Name = root, RootPath = root.TrimEnd('\\') + (root.Length <= 3 ? "\\" : ""), IsDirectory = true, Modified = SafeTime(rootInfo) };
         ScanDirectory(rootInfo, node, progress, ct, parallelDepth: 2);
         return node;
@@ -176,7 +217,8 @@ public static class DiskService
         foreach (var f in files)
         {
             long len;
-            try { len = f.Length; } catch { continue; }
+            // arquivo só na nuvem mostra o tamanho cheio, mas não ocupa espaço neste disco
+            try { len = FileKinds.IsCloudPlaceholder(f.Attributes) ? 0 : f.Length; } catch { continue; }
             fileBytes += len;
             fileNodes.Add(new DiskNode { Name = f.Name, IsDirectory = false, Size = len, Modified = SafeTime(f), Parent = node });
         }
@@ -228,11 +270,12 @@ public static class DiskService
 
 // ==================================================================================================== arquivos grandes e antigos
 
-public sealed class FileHit : ObservableObject
+public sealed class FileHit : ObservableObject, ICheckable
 {
     public string Path { get; init; } = "";
     public string Name => System.IO.Path.GetFileName(Path);
     public string Folder => System.IO.Path.GetDirectoryName(Path) ?? "";
+    public string FolderText => PathText.Tail(Folder);
     public long Size { get; init; }
     public DateTime Modified { get; init; }
     public string Kind => FileKinds.Kind(Path);
@@ -240,16 +283,16 @@ public sealed class FileHit : ObservableObject
     public string Glyph => FileKinds.Glyph(Path);
     public string SizeText => Format.Bytes(Size);
     public string ModifiedText => Modified.ToString("dd/MM/yyyy");
-    public string AgeText
+    public string AgeText => Age(Modified);
+
+    /// <summary>"hoje", "1 dia", "3 meses", "2 anos".</summary>
+    internal static string Age(DateTime when)
     {
-        get
-        {
-            var days = (DateTime.Now - Modified).TotalDays;
-            if (days < 1) return "hoje";
-            if (days < 60) return (int)days + L.T(" dias");
-            if (days < 730) return (int)(days / 30) + L.T(" meses");
-            return (int)(days / 365) + L.T(" anos");
-        }
+        var days = Math.Max(0, (int)(DateTime.Now - when).TotalDays);
+        return days < 1 ? L.T("hoje")
+            : days < 60 ? L.P(days, "{0} dia", "{0} dias")
+            : days < 730 ? L.F("{0} meses", days / 30)
+            : L.F("{0} anos", days / 365);
     }
 
     private bool _isSelected;
@@ -270,7 +313,6 @@ public static class LargeFilesService
         var hits = new List<FileHit>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var cutoff = DateTime.Now.AddDays(-minAgeDays);
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var count = 0L;
         foreach (var folder in folders.Where(Directory.Exists))
         {
@@ -280,7 +322,7 @@ public static class LargeFilesService
             {
                 ct.ThrowIfCancellationRequested();
                 var dir = stack.Pop();
-                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || ExclusionService.IsExcluded(dir)) continue;
+                if (DiskService.IsInWindowsFolder(dir) || ExclusionService.IsExcluded(dir)) continue;
                 IEnumerable<FileSystemInfo> entries;
                 try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList(); }
                 catch { continue; }
@@ -309,12 +351,14 @@ public static class LargeFilesService
 
 // ==================================================================================================== duplicados
 
-public sealed class DuplicateFile : ObservableObject
+public sealed class DuplicateFile : ObservableObject, ICheckable
 {
     public DuplicateGroup Group { get; init; } = null!;
     public string Path { get; init; } = "";
     public string Name => System.IO.Path.GetFileName(Path);
     public string Folder => System.IO.Path.GetDirectoryName(Path) ?? "";
+    /// <summary>Onde está a cópia; com o nome do arquivo só quando ele é diferente do título do grupo.</summary>
+    public string Where => PathText.Tail(Name.Equals(Group.Title, StringComparison.OrdinalIgnoreCase) ? Folder : Path);
     public DateTime Modified { get; init; }
     public string ModifiedText => Modified.ToString(L.T("dd/MM/yyyy HH:mm"));
 
@@ -326,6 +370,9 @@ public sealed class DuplicateFile : ObservableObject
 
     private bool _failed;
     public bool Failed { get => _failed; set => Set(ref _failed, value); }
+
+    /// <summary>Já foi para a Lixeira: não conta mais como cópia existente.</summary>
+    public bool Removed { get; set; }
 }
 
 public sealed class DuplicateGroup : ObservableObject
@@ -335,9 +382,13 @@ public sealed class DuplicateGroup : ObservableObject
     public List<DuplicateFile> Files { get; } = [];
     public event Action? SelectionChanged;
 
-    public long Recoverable => Size * Math.Max(0, Files.Count - 1);
-    public string Header => Files.Count + L.T(" cópias de \"") + (Files.FirstOrDefault()?.Name ?? "") + "\" • " + Format.Bytes(Size) + L.T(" cada • ") + Format.Bytes(Recoverable) + L.T(" recuperáveis");
-    public bool AllSelected => Files.Count > 0 && Files.All(f => f.IsSelected);
+    /// <summary>Cópias que ainda existem.</summary>
+    public IEnumerable<DuplicateFile> Live => Files.Where(f => !f.Removed);
+    public long Recoverable => Size * Math.Max(0, Live.Count() - 1);
+    public string Title => Live.FirstOrDefault()?.Name ?? "";
+    public string Info => L.F("{0} cópias de {1}", Live.Count(), Format.Bytes(Size));
+    public string Header => Live.Count() + L.T(" cópias de \"") + Title + "\" • " + Format.Bytes(Size) + L.T(" cada • ") + Format.Bytes(Recoverable) + L.T(" recuperáveis");
+    public bool AllSelected => Live.Any() && Live.All(f => f.IsSelected);
     public string Warning => AllSelected ? L.T("Todas as cópias estão marcadas: este grupo será ignorado para não perder o arquivo.") : "";
 
     internal void Changed()
@@ -347,7 +398,7 @@ public sealed class DuplicateGroup : ObservableObject
         SelectionChanged?.Invoke();
     }
 
-    public void Refresh() { OnPropertyChanged(nameof(Header)); OnPropertyChanged(nameof(Recoverable)); Changed(); }
+    public void Refresh() { OnPropertyChanged(nameof(Header)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Info)); OnPropertyChanged(nameof(Recoverable)); Changed(); }
 }
 
 public static class DuplicateService
@@ -373,22 +424,22 @@ public static class DuplicateService
         catch { return null; }
     }
 
+    /// <summary>Até este tamanho o arquivo é lido inteiro já na primeira comparação.</summary>
+    private const int SmallFile = 128 * 1024;
+
     private static string HashOf(string path, bool partial, CancellationToken ct)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
         using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buf = new byte[1 << 20];
-        if (partial)
+        if (partial && fs.Length > SmallFile)
         {
-            const int chunk = 64 * 1024;
+            const int chunk = SmallFile / 2;
             var n = fs.Read(buf, 0, chunk);
             h.AppendData(buf, 0, n);
-            if (fs.Length > chunk * 2)
-            {
-                fs.Seek(-chunk, SeekOrigin.End);
-                n = fs.Read(buf, 0, chunk);
-                h.AppendData(buf, 0, n);
-            }
+            fs.Seek(-chunk, SeekOrigin.End);
+            n = fs.Read(buf, 0, chunk);
+            h.AppendData(buf, 0, n);
         }
         else
         {
@@ -414,7 +465,6 @@ public static class DuplicateService
         // 1) lista e agrupa por tamanho
         var bySize = new Dictionary<long, List<(string Path, DateTime Mod)>>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         long listed = 0;
         foreach (var folder in folders.Where(Directory.Exists))
         {
@@ -424,7 +474,7 @@ public static class DuplicateService
             {
                 ct.ThrowIfCancellationRequested();
                 var dir = stack.Pop();
-                if (dir.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || ExclusionService.IsExcluded(dir)) continue;
+                if (DiskService.IsInWindowsFolder(dir) || ExclusionService.IsExcluded(dir)) continue;
                 List<FileSystemInfo> entries;
                 try { entries = new DirectoryInfo(dir).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 }).ToList(); }
                 catch { continue; }
@@ -490,7 +540,7 @@ public static class DuplicateService
                 {
                     try
                     {
-                        var hf = size <= 128 * 1024 ? "p" : HashOf(f.Path, partial: false, ct);
+                        var hf = size <= SmallFile ? "p" : HashOf(f.Path, partial: false, ct);
                         if (!byFull.TryGetValue(hf, out var l)) byFull[hf] = l = [];
                         l.Add(f);
                     }
@@ -508,18 +558,36 @@ public static class DuplicateService
         return groups.OrderByDescending(g => g.Recoverable).ToList();
     }, ct);
 
+    /// <summary>O arquivo continua igual ao que foi comparado na busca (existe, com o mesmo tamanho e a mesma data).</summary>
+    public static bool Unchanged(DuplicateFile f)
+    {
+        try
+        {
+            var info = new FileInfo(f.Path);
+            return info.Exists && info.Length == f.Group.Size && info.LastWriteTime == f.Modified;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Marcados que podem ser apagados sem perder o conteúdo: sempre sobra no disco uma cópia não marcada e inalterada.</summary>
+    public static List<DuplicateFile> SafeToDelete(IEnumerable<DuplicateGroup> groups) => groups
+        .Where(g => g.Live.Any(f => !f.IsSelected && Unchanged(f)))
+        .SelectMany(g => g.Live).Where(f => f.IsSelected && Unchanged(f)).ToList();
+
     /// <summary>Marca todos menos um arquivo de cada grupo, segundo a regra escolhida.</summary>
     public static void AutoSelect(IEnumerable<DuplicateGroup> groups, string rule)
     {
         foreach (var g in groups)
         {
+            var live = g.Live.ToList();
+            if (live.Count == 0) continue;
             var keep = rule switch
             {
-                "newest" => g.Files.OrderByDescending(f => f.Modified).First(),
-                "shortest" => g.Files.OrderBy(f => f.Path.Length).ThenBy(f => f.Modified).First(),
-                _ => g.Files.OrderBy(f => f.Modified).First()
+                "newest" => live.OrderByDescending(f => f.Modified).First(),
+                "shortest" => live.OrderBy(f => f.Path.Length).ThenBy(f => f.Modified).First(),
+                _ => live.OrderBy(f => f.Modified).First()
             };
-            foreach (var f in g.Files) f.IsSelected = !ReferenceEquals(f, keep);
+            foreach (var f in live) f.IsSelected = !ReferenceEquals(f, keep);
         }
     }
 }

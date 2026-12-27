@@ -27,13 +27,14 @@ public static class RecycleHelper
     }
 
     /// <summary>Retorna (removidos, bytes, falhas). Registra tudo numa sessão de backup.</summary>
-    public static (int Ok, long Bytes, int Failed) Send(IEnumerable<(string Path, long Size, Action<bool, string> Report)> items, string sessionName)
+    public static (int Ok, long Bytes, int Failed) Send(IEnumerable<(string Path, long Size, Action<bool, string> Report)> items, string sessionName, CancellationToken ct = default)
     {
         var session = new BackupSession(System.IO.Path.Combine(Log.BackupDirectory, DateTime.Now.ToString("yyyyMMdd-HHmmss") + " " + BackupSession.SafeFileName(sessionName, 60)), sessionName);
         int ok = 0, failed = 0;
         long bytes = 0;
         foreach (var (path, size, report) in items)
         {
+            if (ct.IsCancellationRequested) break; // o que já foi movido continua registrado no backup
             if (DiskService.IsProtectedForDelete(path)) { failed++; report(false, L.T("pasta protegida do sistema")); continue; }
             var hasBin = RecycleBin.HasRecycleBin(path);
             bool done;
@@ -87,14 +88,13 @@ public sealed class DiskViewModel : PageViewModel
 {
     public DiskViewModel()
     {
-        RefreshDrives();
         ScanCommand = new RelayCommand(() => _ = ScanAsync(SelectedDrive?.Root ?? @"C:\"), () => !IsBusy && SelectedDrive is not null);
         ChooseFolderCommand = new RelayCommand(ChooseFolder, () => !IsBusy);
         OpenNodeCommand = new RelayCommand(p => { if (p is DiskNode n && n.CanOpen) Current = n; });
         UpCommand = new RelayCommand(() => { if (Current?.Parent is { } p) Current = p; }, () => Current?.Parent is not null);
         BreadcrumbCommand = new RelayCommand(p => { if (p is DiskNode n) Current = n; });
         ShowInExplorerCommand = new RelayCommand(p => { if (p is DiskNode n) ProcessUtil.OpenFolder(n.FullPath); });
-        DeleteCommand = new RelayCommand(p => Delete(p as DiskNode), p => p is DiskNode n && !n.IsAggregate && n.Parent is not null && !IsBusy && !DiskService.IsProtectedForDelete(n.FullPath));
+        DeleteCommand = new RelayCommand(p => _ = SafeAsync(() => DeleteAsync(p as DiskNode)), p => p is DiskNode n && !n.IsAggregate && n.Parent is not null && !IsBusy && !DiskService.IsProtectedForDelete(n.FullPath));
     }
 
     public ObservableCollection<DriveChoice> Drives { get; } = [];
@@ -142,10 +142,15 @@ public sealed class DiskViewModel : PageViewModel
     private string _scanInfo = L.T("Escolha uma unidade ou pasta e clique em Analisar.");
     public string ScanInfo { get => _scanInfo; private set => Set(ref _scanInfo, value); }
 
-    private void RefreshDrives()
+    protected override Task OnFirstShowAsync() { RefreshDrives(); return Task.CompletedTask; }
+
+    /// <summary>Relê as unidades (pendrive conectado depois, espaço livre que mudou), mantendo a escolhida.</summary>
+    public void RefreshDrives()
     {
+        var selected = SelectedDrive?.Root;
         Drives.Clear();
-        foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable))
+        // o tipo vem antes de IsReady: perguntar a uma unidade de rede desconectada trava por vários segundos
+        foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady))
         {
             try
             {
@@ -155,7 +160,7 @@ public sealed class DiskViewModel : PageViewModel
             }
             catch { }
         }
-        SelectedDrive = Drives.FirstOrDefault(d => d.Root.StartsWith(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C", StringComparison.OrdinalIgnoreCase)) ?? Drives.FirstOrDefault();
+        SelectedDrive = Drives.FirstOrDefault(d => d.Root == selected) ?? Drives.FirstOrDefault(d => d.Root.StartsWith(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? "C", StringComparison.OrdinalIgnoreCase)) ?? Drives.FirstOrDefault();
     }
 
     private void ChooseFolder()
@@ -181,23 +186,30 @@ public sealed class DiskViewModel : PageViewModel
             var root = await scan;
             Root = root;
             Current = root;
-            ScanInfo = path + ": " + root.SizeText + L.T(" em ") + root.FileCount.ToString("N0") + L.T(" arquivos, analisado em ") + sw.Elapsed.TotalSeconds.ToString("0.0") + " s." +
-                       (MainViewModel.IsElevated ? "" : L.T(" Sem administrador, algumas pastas do sistema não puderam ser lidas."));
+            Selected = null;
+            ScanInfo = L.F("{0} em {1} arquivos, analisados em {2} s.", root.SizeText, root.FileCount.ToString("N0"), sw.Elapsed.TotalSeconds.ToString("0.0")) +
+                       (MainViewModel.IsElevated ? "" : L.T(" Sem administrador, parte do sistema fica de fora."));
             Status(L.T("Análise de disco concluída: ") + root.SizeText + ".");
         });
     }
 
-    private void Delete(DiskNode? node)
+    private async Task DeleteAsync(DiskNode? node)
     {
-        if (node is null || node.Parent is null) return;
+        if (node is null || node.Parent is null || IsBusy) return;
         var path = node.FullPath;
         if (DiskService.IsProtectedForDelete(path))
         {
             ConfirmDialog.Show(Owner, L.T("Pasta protegida"), path + L.T("\n\nEsta pasta faz parte do Windows ou do seu perfil e não pode ser apagada por aqui."), "OK", info: true);
             return;
         }
-        if (!RecycleHelper.Confirm("disk.recycle", L.T("Mover para a Lixeira"), [(path, node.Size)], node.IsDirectory ? "pasta" : "arquivo")) return;
-        var (ok, bytes, _) = RecycleHelper.Send([(path, node.Size, (s, m) => { })], L.T("Analisador de disco"));
+        if (!RecycleHelper.Confirm("disk.recycle", L.T("Mover para a Lixeira"), [(path, node.Size)], node.IsDirectory ? L.T("pasta") : L.T("arquivo"))) return;
+        int ok = 0;
+        long bytes = 0;
+        await RunBusyAsync(L.T("Movendo para a Lixeira…"), _ => Task.Run(() =>
+        {
+            var r = RecycleHelper.Send([(path, node.Size, (s, m) => { })], L.T("Analisador de disco"));
+            (ok, bytes) = (r.Ok, r.Bytes);
+        }));
         if (ok > 0)
         {
             DiskService.Detach(node);
@@ -221,11 +233,11 @@ public sealed class LargeFilesViewModel : PageViewModel
         [
             new("Downloads", Downloads),
             new(L.T("Área de trabalho"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop)),
-            new("Documentos", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+            new(L.T("Documentos"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
             new(L.T("Vídeos"), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)),
-            new("Perfil inteiro", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            new(L.T("Perfil inteiro"), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
         ];
-        foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed))
+        foreach (var d in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
             FolderPresets.Add(new(L.T("Unidade ") + d.Name.TrimEnd('\\'), d.Name));
         _folder = FolderPresets[0];
         _minSize = SizeOptions[1];
@@ -238,9 +250,9 @@ public sealed class LargeFilesViewModel : PageViewModel
         {
             var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Escolha a pasta") };
             if (dlg.ShowDialog(Owner) != true) return;
-            var preset = new KeyValuePair<string, string>(dlg.FolderName, dlg.FolderName);
-            FolderPresets.Add(preset);
-            Folder = preset;
+            var known = FolderPresets.FirstOrDefault(p => p.Value.Equals(dlg.FolderName, StringComparison.OrdinalIgnoreCase));
+            if (known.Value is null) FolderPresets.Add(known = new(dlg.FolderName, dlg.FolderName));
+            Folder = known;
         }, () => !IsBusy);
         SelectAllCommand = new RelayCommand(() => { foreach (var r in Results.Where(r => r.Status.Length == 0)) r.IsSelected = true; });
         SelectNoneCommand = new RelayCommand(() => { foreach (var r in Results) r.IsSelected = false; });
@@ -267,8 +279,8 @@ public sealed class LargeFilesViewModel : PageViewModel
     ];
     public IReadOnlyList<KeyValuePair<string, string>> KindOptions { get; } =
     [
-        new("all", L.T("Todos os tipos")), new("installer", "Instaladores"), new("archive", "Compactados"), new("diskimage", L.T("Imagens de disco (ISO…)")),
-        new("video", L.T("Vídeos")), new("audio", L.T("Áudio")), new("image", "Imagens"), new("document", "Documentos"), new("other", "Outros"),
+        new("all", L.T("Todos os tipos")), new("installer", L.T("Instaladores")), new("archive", L.T("Compactados")), new("diskimage", L.T("Imagens de disco (ISO…)")),
+        new("video", L.T("Vídeos")), new("audio", L.T("Áudio")), new("image", L.T("Imagens")), new("document", L.T("Documentos")), new("other", L.T("Outros")),
     ];
 
     private KeyValuePair<string, string> _folder;
@@ -297,6 +309,9 @@ public sealed class LargeFilesViewModel : PageViewModel
     private string _selectionText = "";
     public string SelectionText { get => _selectionText; private set => Set(ref _selectionText, value); }
 
+    private bool _scanned;
+    public bool Scanned { get => _scanned; private set => Set(ref _scanned, value); }
+
     private void UpdateSelection()
     {
         var sel = Results.Where(r => r.IsSelected && r.Status.Length == 0).ToList();
@@ -312,11 +327,13 @@ public sealed class LargeFilesViewModel : PageViewModel
         {
             var hits = await LargeFilesService.ScanAsync([Folder.Value], MinSize.Key, MinAge.Key, Kind.Key, TextProgress(), ct);
             Results.Clear();
+            var selection = new UiCoalescer(UpdateSelection);
             foreach (var h in hits)
             {
-                h.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FileHit.IsSelected)) UpdateSelection(); };
+                h.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FileHit.IsSelected)) selection.Request(); };
                 Results.Add(h);
             }
+            Scanned = true;
             Summary = hits.Count == 0 ? L.T("Nenhum arquivo encontrado com esses filtros em ") + Folder.Value + "."
                 : hits.Count + (hits.Count == 1 ? L.T(" arquivo • ") : L.T(" arquivos • ")) + Format.Bytes(hits.Sum(h => h.Size)) + L.T(" em ") + Folder.Value;
             UpdateSelection();
@@ -328,7 +345,7 @@ public sealed class LargeFilesViewModel : PageViewModel
     {
         var sel = Results.Where(r => r.IsSelected && r.Status.Length == 0).ToList();
         if (sel.Count == 0) return;
-        if (!RecycleHelper.Confirm("large.recycle", L.T("Mover para a Lixeira"), sel.Select(s => (s.Path, s.Size)).ToList(), sel.Count == 1 ? "arquivo" : "arquivos")) return;
+        if (!RecycleHelper.Confirm("large.recycle", L.T("Mover para a Lixeira"), sel.Select(s => (s.Path, s.Size)).ToList(), sel.Count == 1 ? L.T("arquivo") : L.T("arquivos"))) return;
         await RunBusyAsync(L.T("Movendo para a Lixeira…"), ct => Task.Run(() =>
         {
             var (ok, bytes, failed) = RecycleHelper.Send(sel.Select(s => (s.Path, s.Size, (Action<bool, string>)((done, msg) => Ui(() =>
@@ -336,7 +353,7 @@ public sealed class LargeFilesViewModel : PageViewModel
                 s.Status = msg;
                 s.Failed = !done;
                 s.IsSelected = false;
-            })))), L.T("Arquivos grandes"));
+            })))), L.T("Arquivos grandes"), ct);
             Status(ok + L.T(" arquivos movidos para a Lixeira (") + Format.Bytes(bytes) + ")" + (failed > 0 ? ", " + failed + L.T(" falharam.") : "."));
         }, ct));
         UpdateSelection();
@@ -375,24 +392,38 @@ public sealed class DuplicatesViewModel : PageViewModel
         ScanCommand = new RelayCommand(() => _ = ScanAsync(), () => !IsBusy && Folders.Count > 0);
         ApplyRuleCommand = new RelayCommand(() => DuplicateService.AutoSelect(_groups, Rule.Key), () => _groups.Count > 0);
         SelectNoneCommand = new RelayCommand(() => { foreach (var f in Files) f.IsSelected = false; });
-        DeleteCommand = new RelayCommand(() => _ = DeleteSelectedAsync(), () => !IsBusy && Files.Any(f => f.IsSelected && f.Status.Length == 0));
+        DeleteCommand = new RelayCommand(() => _ = DeleteSelectedAsync(), () => !IsBusy && Files.Any(f => f.IsSelected && !f.Removed));
         OpenCommand = new RelayCommand(p => { if (p is DuplicateFile f) ProcessUtil.OpenFolder(f.Path); });
         NeverSuggestCommand = new RelayCommand(p =>
         {
             if (p is not DuplicateFile f || !ExclusionPrompt.Confirm(f.Path, "duplicates")) return;
             f.Group.Files.Remove(f);
             Files.Remove(f);
-            // um grupo com uma cópia só deixa de ser duplicado
-            if (f.Group.Files.Count < 2)
-            {
-                foreach (var other in f.Group.Files) Files.Remove(other);
-                _groups.Remove(f.Group);
-            }
-            UpdateSelection();
+            DropFinishedGroups();
         }, p => p is DuplicateFile && !IsBusy);
     }
 
     private List<DuplicateGroup> _groups = [];
+
+    /// <summary>Tira da lista as cópias já removidas e os grupos que ficaram com uma cópia só (deixaram de ser duplicados).</summary>
+    private void DropFinishedGroups()
+    {
+        foreach (var g in _groups.ToList())
+        {
+            foreach (var gone in g.Files.Where(f => f.Removed).ToList()) { g.Files.Remove(gone); Files.Remove(gone); }
+            if (g.Files.Count >= 2) { g.Refresh(); continue; }
+            foreach (var other in g.Files) Files.Remove(other);
+            _groups.Remove(g);
+        }
+        UpdateSummary();
+        UpdateSelection();
+    }
+
+    private bool _scanned;
+    public bool Scanned { get => _scanned; private set => Set(ref _scanned, value); }
+
+    private void UpdateSummary() => Summary = _groups.Count == 0 ? L.T("Nenhum arquivo duplicado encontrado.")
+        : _groups.Count + (_groups.Count == 1 ? L.T(" grupo de arquivos idênticos • ") : L.T(" grupos de arquivos idênticos • ")) + Format.Bytes(_groups.Sum(g => g.Recoverable)) + L.T(" podem ser liberados");
 
     public ObservableCollection<string> Folders { get; } = [];
     public ObservableCollection<DuplicateFile> Files { get; } = [];
@@ -410,7 +441,7 @@ public sealed class DuplicatesViewModel : PageViewModel
     private KeyValuePair<long, string> _minSize;
     public KeyValuePair<long, string> MinSize { get => _minSize; set => Set(ref _minSize, value); }
     private KeyValuePair<string, string> _rule;
-    public KeyValuePair<string, string> Rule { get => _rule; set => Set(ref _rule, value); }
+    public KeyValuePair<string, string> Rule { get => _rule; set { if (Set(ref _rule, value)) DuplicateService.AutoSelect(_groups, value.Key); } }
 
     private bool _skipHidden = true;
     public bool SkipHidden { get => _skipHidden; set => Set(ref _skipHidden, value); }
@@ -428,7 +459,7 @@ public sealed class DuplicatesViewModel : PageViewModel
     public RelayCommand OpenCommand { get; }
     public RelayCommand NeverSuggestCommand { get; }
 
-    private string _summary = L.T("Escolha as pastas e clique em Procurar duplicados.");
+    private string _summary = L.T("Escolha as pastas e clique em Procurar.");
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
 
     private string _selectionText = "";
@@ -442,10 +473,10 @@ public sealed class DuplicatesViewModel : PageViewModel
 
     private void UpdateSelection()
     {
-        var usable = _groups.Where(g => !g.AllSelected).SelectMany(g => g.Files).Where(f => f.IsSelected && f.Status.Length == 0).ToList();
+        var usable = _groups.Where(g => !g.AllSelected).SelectMany(g => g.Files).Where(f => f.IsSelected && !f.Removed).ToList();
         var blocked = _groups.Count(g => g.AllSelected);
         SelectionText = (usable.Count == 0 ? L.T("Nenhuma cópia selecionada") : usable.Count + L.T(" cópias selecionadas • ") + Format.Bytes(usable.Sum(f => f.Group.Size)))
-                        + (blocked > 0 ? " • " + blocked + L.T(" grupos com todas as cópias marcadas serão ignorados") : "");
+                        + (blocked > 0 ? " • " + L.P(blocked, "{0} grupo todo marcado será ignorado", "{0} grupos todos marcados serão ignorados") : "");
         RelayCommand.Refresh();
     }
 
@@ -457,15 +488,15 @@ public sealed class DuplicatesViewModel : PageViewModel
             var groups = await DuplicateService.ScanAsync(Folders.ToList(), MinSize.Key, SkipHidden, progress, ct, SkipDevFolders);
             _groups = groups;
             Files.Clear();
+            var selection = new UiCoalescer(UpdateSelection);
             foreach (var g in groups)
             {
-                g.SelectionChanged += UpdateSelection;
+                g.SelectionChanged += selection.Request;
                 foreach (var f in g.Files) Files.Add(f);
             }
             DuplicateService.AutoSelect(groups, Rule.Key);
-            var recoverable = groups.Sum(g => g.Recoverable);
-            Summary = groups.Count == 0 ? L.T("Nenhum arquivo duplicado encontrado.")
-                : groups.Count + (groups.Count == 1 ? L.T(" grupo de arquivos idênticos • ") : L.T(" grupos de arquivos idênticos • ")) + Format.Bytes(recoverable) + L.T(" podem ser liberados");
+            Scanned = true;
+            UpdateSummary();
             UpdateSelection();
             Status(L.T("Duplicados: ") + Summary);
         });
@@ -473,7 +504,13 @@ public sealed class DuplicatesViewModel : PageViewModel
 
     private async Task DeleteSelectedAsync()
     {
-        var sel = _groups.Where(g => !g.AllSelected).SelectMany(g => g.Files).Where(f => f.IsSelected && f.Status.Length == 0).ToList();
+        var wanted = _groups.Where(g => !g.AllSelected).SelectMany(g => g.Files).Count(f => f.IsSelected && !f.Removed);
+        if (wanted == 0) return;
+        // a busca pode ter sido feita há horas: confere de novo se a cópia que fica ainda existe
+        var sel = DuplicateService.SafeToDelete(_groups);
+        if (sel.Count < wanted)
+            ConfirmDialog.Show(Owner, L.T("Alguns arquivos mudaram"), L.P(wanted - sel.Count, "{0} cópia mudou ou sumiu depois da busca e não será apagada. Procure de novo para atualizar a lista.",
+                "{0} cópias mudaram ou sumiram depois da busca e não serão apagadas. Procure de novo para atualizar a lista."), "OK", info: true);
         if (sel.Count == 0) return;
         if (!RecycleHelper.Confirm("dupes.recycle", L.T("Remover cópias"), sel.Select(s => (s.Path, s.Group.Size)).ToList(), sel.Count == 1 ? L.T("cópia") : L.T("cópias"))) return;
         await RunBusyAsync(L.T("Movendo cópias para a Lixeira…"), ct => Task.Run(() =>
@@ -482,10 +519,11 @@ public sealed class DuplicatesViewModel : PageViewModel
             {
                 s.Status = msg;
                 s.Failed = !done;
+                s.Removed = done;
                 s.IsSelected = false;
-            })))), "Duplicados");
+            })))), L.T("Duplicados"), ct);
             Status(ok + L.T(" cópias movidas para a Lixeira (") + Format.Bytes(bytes) + ")" + (failed > 0 ? ", " + failed + L.T(" falharam.") : "."));
         }, ct));
-        UpdateSelection();
+        DropFinishedGroups();
     }
 }
