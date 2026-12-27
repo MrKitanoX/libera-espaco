@@ -355,6 +355,9 @@ public sealed class ShellViewModel : ObservableObject
         OpenReleaseCommand = new RelayCommand(() => { if (Update is not null) ProcessUtil.OpenUrl(Update.PageUrl); });
         SkipUpdateCommand = new RelayCommand(SkipUpdate, () => Update is not null);
         DismissUpdateCommand = new RelayCommand(() => Update = null);
+        ToggleNavCommand = new RelayCommand(() => IsNavCollapsed = !IsNavCollapsed);
+        Search = new QuickSearchViewModel(Nav.All, key => CurrentKey = key);
+        _isNavCollapsed = SettingsService.Current.NavCollapsed;
     }
 
     public HomeViewModel Home { get; }
@@ -381,6 +384,41 @@ public sealed class ShellViewModel : ObservableObject
 
     public RelayCommand NavigateCommand { get; }
     public RelayCommand OpenLogCommand { get; }
+    public RelayCommand ToggleNavCommand { get; }
+    public QuickSearchViewModel Search { get; }
+
+    private bool _isNavCollapsed;
+    /// <summary>Menu lateral só com ícones (lembrado nas configurações).</summary>
+    public bool IsNavCollapsed
+    {
+        get => _isNavCollapsed;
+        set
+        {
+            if (!Set(ref _isNavCollapsed, value) || !App.IsInteractive) return;
+            SettingsService.Current.NavCollapsed = value;
+            SettingsService.Save();
+        }
+    }
+
+    /// <summary>F5: aciona o RefreshCommand ou ReloadCommand da página aberta, se ela tiver um disponível.</summary>
+    public bool RefreshCurrentPage() => CurrentKey.Length > 0 && TryRefresh(CurrentPage);
+
+    internal static bool TryRefresh(object page)
+    {
+        foreach (var name in (string[])["RefreshCommand", "ReloadCommand"])
+        {
+            if (page.GetType().GetProperty(name)?.GetValue(page) is not System.Windows.Input.ICommand command) continue;
+            if (!command.CanExecute(null)) return false;
+            command.Execute(null);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>"Página: o que está fazendo" de cada trabalho que não deveria ser interrompido.</summary>
+    public IReadOnlyList<string> UnfinishedWork => Nav.All
+        .Where(i => Pages.TryGetValue(i.Key, out var p) && p is PageViewModel { WarnBeforeClosing: true })
+        .Select(i => i.Title + (((PageViewModel)Pages[i.Key]).BusyText is { Length: > 0 } text ? ": " + text.Split('\n')[0] : "")).ToList();
 
     private string _currentKey = "";
     public string CurrentKey
@@ -498,6 +536,7 @@ public sealed class ShellViewModel : ObservableObject
         {
             var progress = new Progress<double>(p => UpdateProgress = L.F("Baixando… {0:0}%", p));
             var file = await UpdateCheckService.DownloadSetupAsync(r, progress, CancellationToken.None);
+            if (!App.ConfirmClose()) { UpdateProgress = ""; return; }
             UpdateProgress = L.T("Abrindo o instalador…");
             Log.Info("Instalador da versão " + r.Version + " baixado e conferido: " + file);
             UpdateCheckService.RunSetup(file);

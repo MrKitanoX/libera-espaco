@@ -28,29 +28,29 @@ public sealed class Navigation
 {
     public IReadOnlyList<NavGroup> Groups { get; } =
     [
-        new("", [new("inicio", "Início", "\uE80F", "home painel dashboard")]),
-        new(L.T("LIMPAR"),
+        new("", [new("inicio", "Início", "\uE80F", "home painel dashboard resumo")]),
+        new(L.T("Limpar"),
         [
-            new("limpeza", "Liberar espaço", "\uEA99", "limpeza temporarios cache lixeira clean temp"),
-            new("programas", "Programas", "\uE71D", "desinstalar remover uninstall apps"),
-            new("sobras", "Sobras antigas", "\uE7C1", "residuos leftovers"),
-            new("drivers", "Drivers antigos", "\uE950", "driver store pnputil"),
+            new("limpeza", "Liberar espaço", "\uEA99", "limpeza temporarios cache lixeira clean temp free up space"),
+            new("programas", "Programas", "\uE71D", "desinstalar remover uninstall apps aplicativos"),
+            new("sobras", "Sobras antigas", "\uE7C1", "residuos resquicios leftovers orphans"),
+            new("drivers", "Drivers antigos", "\uE950", "driver store pnputil placa de video"),
         ]),
-        new(L.T("ARQUIVOS"),
+        new(L.T("Arquivos"),
         [
             new("disco", "Analisador de disco", "\uEB05", "espaco pastas treemap analyzer"),
             new("grandes", "Arquivos grandes", "\uE8B7", "large files"),
             new("duplicados", "Duplicados", "\uE8C8", "duplicates repetidos"),
         ]),
-        new(L.T("COMPUTADOR"),
+        new(L.T("Computador"),
         [
             new("sistema", "Meu computador", "\uE977", "hardware cpu gpu memoria specs system"),
-            new("saude", "Saúde dos discos", "\uEDA2", "smart ssd nvme hd health temperatura velocidade"),
-            new("internet", "Internet", "\uE774", "velocidade speed test ping download upload rede"),
+            new("saude", "Saúde dos discos", "\uEDA2", "smart ssd nvme hd health disk drive temperatura velocidade benchmark"),
+            new("internet", "Internet", "\uE774", "velocidade speed test teste ping download upload rede network wifi dns"),
         ]),
-        new(L.T("OTIMIZAR"),
+        new(L.T("Otimizar"),
         [
-            new("inicializacao", "Inicialização", "\uE7E8", "startup boot servicos"),
+            new("inicializacao", "Inicialização", "\uE7E8", "startup boot servicos services iniciar"),
             new("atualizacoes", "Atualizações", "\uE895", "updates winget"),
             new("contexto", "Menu e extensões", "\uEA86", "botao direito context menu extensions navegador"),
             new("reparo", "Reparo do Windows", "\uE90F", "sfc dism dns chkdsk repair corrigir"),
@@ -59,7 +59,7 @@ public sealed class Navigation
 
     public IReadOnlyList<NavItem> Footer { get; } =
     [
-        new("backups", "Backups", "\uE81C", "restaurar restore"),
+        new("backups", "Backups", "\uE81C", "restaurar restore desfazer undo copia de seguranca"),
         new("configuracoes", "Configurações", "\uE713", "settings tema idioma theme language"),
         new("sobre", "Sobre", "\uE946", "about versao licenca"),
     ];

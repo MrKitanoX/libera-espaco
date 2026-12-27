@@ -1,9 +1,21 @@
 {
  "Drivers antigos": "Old drivers",
- "ARQUIVOS": "FILES",
- "COMPUTADOR": "COMPUTER",
  "Meu computador": "My computer",
  "Saúde dos discos": "Disk health",
  "Internet": "Internet",
- "Reparo do Windows": "Windows repair"
+ "Reparo do Windows": "Windows repair",
+ "Computador": "Computer",
+ "Otimizar": "Optimize",
+ "Buscar página": "Find a page",
+ "Buscar página (Ctrl+K)": "Find a page (Ctrl+K)",
+ "Buscar": "Search",
+ "Ir para…": "Go to…",
+ "Nenhuma página com esse nome. Tente outra palavra.": "No page with that name. Try another word.",
+ "Recolher ou expandir o menu": "Collapse or expand the menu",
+ "Restaurar tamanho": "Restore size",
+ "Fechar o LiberaEspaço?": "Close LiberaEspaço?",
+ "Se fechar agora, isso pode ficar pela metade.": "If you close now, this may be left half done.",
+ "Fechar mesmo assim": "Close anyway",
+ "Continuar aberto": "Keep open",
+ "Ocorreu um erro inesperado:\n\n{0}\n\nO detalhe foi gravado no log em:\n{1}": "An unexpected error occurred:\n\n{0}\n\nDetails were written to the log in:\n{1}"
 }
