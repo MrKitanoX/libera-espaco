@@ -1,168 +1,176 @@
-﻿<UserControl x:Class="LiberaEspaco.Views.Pages.ExtrasPage"
+<UserControl x:Class="LiberaEspaco.Views.Pages.ExtrasPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco"
              xmlns:c="clr-namespace:LiberaEspaco.Views.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/LiberaEspaco;component/Views/Controls/PageParts.xaml"/>
+    </UserControl.Resources>
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+        <Grid Margin="24,10,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <StackPanel Margin="20,6,20,10">
-            <TextBlock Text="{l:T 'Menu de contexto e extensões'}" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="{l:T 'Limpe o menu do botão direito e confira as extensões instaladas nos navegadores, com destaque para as que vêm de fora da loja e pedem acesso amplo.'}"
-                       Style="{StaticResource PageSubtitle}"/>
-        </StackPanel>
+            <Grid>
+                <StackPanel Margin="0,0,120,0">
+                    <TextBlock Text="{l:T 'Menu e extensões'}" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="{l:T 'Limpe o menu do botão direito e revise as extensões dos navegadores.'}" Style="{StaticResource PageSubtitle}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Content="&#xE72C;" FontSize="15" MinWidth="36" MinHeight="34" Command="{Binding RefreshCommand}"
+                            ToolTip="{l:T 'Recarregar a lista'}" AutomationProperties.Name="Atualizar"/>
+                    <c:MenuButton Style="{StaticResource IconButton}" Content="&#xE712;" FontSize="15" MinWidth="36" MinHeight="34" ToolTip="{l:T 'Mais opções'}" AutomationProperties.Name="Mais opções da página">
+                        <c:MenuButton.ContextMenu>
+                            <ContextMenu Style="{StaticResource CleanMenu}">
+                                <MenuItem Icon="&#xE777;" Header="{l:T 'Reiniciar o Explorer'}" Command="{Binding RestartExplorerCommand}" ToolTip="{l:T 'Necessário para ver as mudanças no menu do botão direito'}"/>
+                            </ContextMenu>
+                        </c:MenuButton.ContextMenu>
+                    </c:MenuButton>
+                </StackPanel>
+            </Grid>
 
-        <Grid Grid.Row="1" Margin="20,0,20,10">
-            <StackPanel Orientation="Horizontal">
-                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="10" Padding="3" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <DockPanel Grid.Row="1" Margin="0,14,0,12">
+                <Border Style="{StaticResource ChipBar}">
                     <StackPanel Orientation="Horizontal">
-                        <ToggleButton Style="{StaticResource ChipToggle}" Content="{l:T 'Menu de contexto'}" IsChecked="{Binding ShowMenu}"/>
-                        <ToggleButton Style="{StaticResource ChipToggle}" Content="{l:T 'Extensões de navegador'}" IsChecked="{Binding ShowExtensions}"/>
+                        <RadioButton Style="{StaticResource ChipToggle}" Content="{l:T 'Menu de contexto'}" IsChecked="{Binding ShowMenu}"/>
+                        <RadioButton Style="{StaticResource ChipToggle}" Content="{l:T 'Extensões de navegador'}" IsChecked="{Binding ShowExtensions}"/>
                     </StackPanel>
                 </Border>
-                <Grid Width="260" Margin="12,0,0,0">
-                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,7,30,7"/>
+                <Grid Width="240" Margin="12,0,0,0">
+                    <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="34,6,30,6" AutomationProperties.Name="{l:T 'Pesquisar'}"/>
                     <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Foreground="{StaticResource TextDimBrush}" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
-                    <TextBlock Text="{l:T 'Pesquisar…'}" Style="{StaticResource Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False"
+                    <TextBlock Text="{l:T 'Pesquisar'}" Style="{StaticResource Dim}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="36,0,0,0" IsHitTestVisible="False"
                                Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}, ConverterParameter=Inverse}"/>
-                    <Button Style="{StaticResource IconButton}" Content="&#xE894;" HorizontalAlignment="Right" Margin="0,0,2,0" Command="{Binding ClearSearchCommand}"
-                            Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}}"/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE894;" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0" Command="{Binding ClearSearchCommand}"
+                            Visibility="{Binding SearchText, Converter={StaticResource EmptyToVis}}" ToolTip="{l:T 'Limpar'}" AutomationProperties.Name="Limpar pesquisa"/>
                 </Grid>
-                <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Mostrar itens do Windows'}" IsChecked="{Binding ShowMicrosoft}" Margin="16,0,0,0"
+                <ToggleButton Style="{StaticResource SwitchToggle}" Content="{l:T 'Mostrar itens do Windows'}" IsChecked="{Binding ShowMicrosoft}" HorizontalAlignment="Right" Margin="16,0,0,0"
                               Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVis}}"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Command="{Binding RestartExplorerCommand}" Margin="0,0,8,0" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVis}}"
-                        ToolTip="{l:T 'Necessário para ver as mudanças no menu do botão direito'}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE777;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{l:T 'Reiniciar o Explorer'}"/>
-                    </StackPanel>
-                </Button>
-                <Button Command="{Binding RefreshCommand}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{l:T 'Atualizar'}"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+            </DockPanel>
+
+            <!-- ============================================================ Menu de contexto -->
+            <Border Grid.Row="2" Style="{StaticResource Card}" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding MenuSummary}" Style="{StaticResource Dim}" Margin="21,12,21,2" FontSize="12"/>
+                    <Border DockPanel.Dock="Bottom" Padding="20,8,12,8" CornerRadius="0,0,13,13" Background="{StaticResource AccentSoftBrush}" Visibility="{Binding ExplorerRestartSuggested, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{l:T 'Reiniciar o Explorer'}" Command="{Binding RestartExplorerCommand}"/>
+                            <TextBlock Text="{l:T 'Reinicie o Explorer para ver a mudança.'}" VerticalAlignment="Center" FontSize="12.5"
+                                       ToolTip="{l:T 'No Windows 11, parte dos itens só aparece em &quot;Mostrar mais opções&quot;.'}"/>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <ListBox ItemsSource="{Binding MenuView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,2,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,14,0" VerticalAlignment="Center" Background="Transparent">
+                                            <StackPanel.ToolTip>
+                                                <TextBlock><Run Text="{Binding TypeText, Mode=OneWay}"/><LineBreak/><Run Text="{Binding Command, Mode=OneWay}"/></TextBlock>
+                                            </StackPanel.ToolTip>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                            <TextBlock Style="{StaticResource Dim}" FontSize="12" Margin="0,1,0,0">
+                                                <Run Text="{Binding PublisherText, Mode=OneWay}"/><Run Text="  •  "/><Run Text="{Binding Locations, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Margin="0,2,0,0" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
+                                        </StackPanel>
+                                        <ToggleButton Grid.Column="1" Style="{StaticResource SwitchToggle}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Content="{Binding StateText}" Width="100"
+                                                      VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" ToolTipService.ShowOnDisabled="True"
+                                                      Command="{Binding DataContext.ToggleMenuCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                            <ToggleButton.ToolTip>
+                                                <ToolTip Content="{l:T 'Requer administrador'}" Visibility="{Binding CanToggle, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
+                                            </ToggleButton.ToolTip>
+                                        </ToggleButton>
+                                        <c:MenuButton Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE712;" VerticalAlignment="Center" ToolTip="{l:T 'Mais opções'}" AutomationProperties.Name="Mais opções"
+                                                      Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                            <c:MenuButton.ContextMenu>
+                                                <ContextMenu Style="{StaticResource CleanMenu}">
+                                                    <MenuItem Icon="&#xE8A7;" Header="{l:T 'Abrir no Regedit / Explorer'}" CommandParameter="{Binding}"
+                                                              Command="{Binding PlacementTarget.Tag.OpenMenuKeyCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                    <MenuItem Icon="&#xE721;" Header="{l:T 'Pesquisar no Google'}" CommandParameter="{Binding}"
+                                                              Command="{Binding PlacementTarget.Tag.GoogleMenuCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                </ContextMenu>
+                                            </c:MenuButton.ContextMenu>
+                                        </c:MenuButton>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding IsMenuEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="&#xE8FD;" Style="{StaticResource EmptyGlyph}"/>
+                            <TextBlock Text="{l:T 'Nenhum item aqui'}" Style="{StaticResource EmptyTitle}"/>
+                            <TextBlock Text="{l:T 'Mude a pesquisa ou mostre também os itens do Windows.'}" Style="{StaticResource EmptyText}"/>
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ============================================================ Extensões -->
+            <Border Grid.Row="2" Style="{StaticResource Card}" Visibility="{Binding ShowExtensions, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ExtSummary}" Style="{StaticResource Dim}" Margin="21,12,21,0" FontSize="12"/>
+                    <Grid>
+                        <ListBox ItemsSource="{Binding ExtensionsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,0,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                            <ListBox.GroupStyle>
+                                <GroupStyle HeaderTemplate="{StaticResource GroupHeaderTemplate}" ContainerStyle="{StaticResource PlainGroupItem}"/>
+                            </ListBox.GroupStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,14,0" VerticalAlignment="Center" Background="Transparent" ToolTip="{Binding Id}">
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5"/>
+                                                <TextBlock Style="{StaticResource Dim}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <Run Text="{Binding StateText, Mode=OneWay}"/><Run Text="  •  "/><Run Text="{Binding Version, Mode=OneWay}"/><Run Text="  •  "/><Run Text="{Binding InstallSource, Mode=OneWay}">
+                                                        <Run.Style>
+                                                            <Style TargetType="Run">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding FromStore}" Value="False">
+                                                                        <Setter Property="Foreground" Value="{StaticResource WarnBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Run.Style>
+                                                    </Run>
+                                                </TextBlock>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" FontSize="12" Margin="0,1,0,0" ToolTip="{Binding Description}" Visibility="{Binding Description, Converter={StaticResource EmptyToVis}}"/>
+                                            <TextBlock Text="{Binding RiskText}" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource WarnBrush}" ToolTip="{l:T 'Acesso que a extensão pede ao navegador'}" Visibility="{Binding HasRisk, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="{l:T 'Instalada mais de uma vez neste perfil'}" FontSize="12" Margin="0,1,0,0" Foreground="{StaticResource WarnBrush}" Visibility="{Binding InstalledTwice, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE721;" VerticalAlignment="Center" ToolTip="{l:T 'Pesquisar no Google se é segura'}" AutomationProperties.Name="Pesquisar no Google se é segura"
+                                                Command="{Binding DataContext.GoogleExtensionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="{l:T 'Gerenciar'}" MinHeight="28" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="{l:T 'Abre a página de extensões do navegador, onde dá para desativar ou remover'}"
+                                                Command="{Binding DataContext.OpenManagerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding IsExtEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="&#xEA86;" Style="{StaticResource EmptyGlyph}"/>
+                            <TextBlock Text="{l:T 'Nenhuma extensão aqui'}" Style="{StaticResource EmptyTitle}"/>
+                            <TextBlock Text="{l:T 'Nada instalado nos navegadores, ou nada corresponde à pesquisa.'}" Style="{StaticResource EmptyText}"/>
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
         </Grid>
 
-        <!-- Menu de contexto -->
-        <Border Grid.Row="2" Margin="20,0,20,14" Style="{StaticResource Card}" Visibility="{Binding ShowMenu, Converter={StaticResource BoolToVis}}">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding MenuSummary}" Style="{StaticResource Dim}" Margin="18,12,18,0" FontSize="12"/>
-                <TextBlock DockPanel.Dock="Bottom" Margin="18,0,18,12" FontSize="11.5" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" TextTrimming="None"
-                           Text="{l:T 'No Windows 11, o primeiro menu só mostra alguns itens; o resto fica em &quot;Mostrar mais opções&quot;. Clique em Reiniciar o Explorer para ver as mudanças.'}"
-                           Visibility="{Binding ExplorerRestartSuggested, Converter={StaticResource BoolToVis}}"/>
-                <ListBox ItemsSource="{Binding MenuView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="30"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock FontSize="15" Foreground="{StaticResource AccentHoverBrush}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                            <Setter Property="Text" Value="&#xE756;"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Type}" Value="shellex">
-                                                    <Setter Property="Text" Value="&#xEA86;"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <StackPanel Grid.Column="1" Margin="4,0,10,0" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        <Border Style="{StaticResource Badge}"><TextBlock Style="{StaticResource BadgeText}" Text="{Binding TypeText}"/></Border>
-                                        <Border Style="{StaticResource Badge}" Visibility="{Binding CanToggle, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'requer administrador'}"/>
-                                        </Border>
-                                    </StackPanel>
-                                    <TextBlock Style="{StaticResource Dim}" FontSize="11.5">
-                                        <Run Text="{Binding PublisherText, Mode=OneWay}"/><Run Text="{l:T '  •  aparece em: '}"/><Run Text="{Binding Locations, Mode=OneWay}"/>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Command}" Style="{StaticResource Dim}" FontSize="11" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" ToolTip="{Binding Command}"/>
-                                    <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" Visibility="{Binding Status, Converter={StaticResource EmptyToVis}}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="{l:T 'Pesquisar no Google'}"
-                                            Command="{Binding DataContext.GoogleMenuCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE8A7;" ToolTip="{l:T 'Abrir no Regedit / Explorer'}"
-                                            Command="{Binding DataContext.OpenMenuKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                </StackPanel>
-                                <ToggleButton Grid.Column="3" Style="{StaticResource SwitchToggle}" IsChecked="{Binding IsEnabled, Mode=OneWay}" Content="{Binding StateText}" Width="96"
-                                              VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}"
-                                              Command="{Binding DataContext.ToggleMenuCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
-
-        <!-- Extensões -->
-        <Border Grid.Row="2" Margin="20,0,20,14" Style="{StaticResource Card}" Visibility="{Binding ShowExtensions, Converter={StaticResource BoolToVis}}">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="{Binding ExtSummary}" Style="{StaticResource Dim}" Margin="18,12,18,0" FontSize="12"/>
-                <ListBox ItemsSource="{Binding ExtensionsView}" ItemContainerStyle="{StaticResource CardItem}" Margin="8,2,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
-                    <ListBox.GroupStyle>
-                        <GroupStyle HeaderTemplate="{StaticResource GroupHeaderTemplate}" ContainerStyle="{StaticResource PlainGroupItem}"/>
-                    </ListBox.GroupStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="30"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xEA86;" FontSize="15" Foreground="{StaticResource AccentHoverBrush}"/>
-                                <StackPanel Grid.Column="1" Margin="4,0,10,0" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Version}" Style="{StaticResource Dim}" FontSize="11.5" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                        <Border Style="{StaticResource Badge}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="{Binding StateText}"/>
-                                        </Border>
-                                        <Border Style="{StaticResource Badge}" Visibility="{Binding FromStore, Converter={StaticResource BoolToVis}}" ToolTip="{Binding Id}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="{Binding InstallSource}"/>
-                                        </Border>
-                                        <Border Style="{StaticResource Badge}" Background="{StaticResource WarnSoftBrush}" Visibility="{Binding FromStore, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}" ToolTip="{Binding Id}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="{Binding InstallSource}" Foreground="{StaticResource WarnBrush}"/>
-                                        </Border>
-                                        <Border Style="{StaticResource Badge}" Background="{StaticResource WarnSoftBrush}" Visibility="{Binding InstalledTwice, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Style="{StaticResource BadgeText}" Text="{l:T 'instalada mais de uma vez neste perfil'}" Foreground="{StaticResource WarnBrush}"/>
-                                        </Border>
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Dim}" FontSize="11.5" ToolTip="{Binding Description}"/>
-                                    <TextBlock Text="{Binding RiskText}" FontSize="11.5" Foreground="{StaticResource WarnBrush}" Visibility="{Binding HasRisk, Converter={StaticResource BoolToVis}}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource IconButton}" Content="&#xE721;" ToolTip="{l:T 'Pesquisar no Google se é segura'}"
-                                            Command="{Binding DataContext.GoogleExtensionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                    <Button Content="{l:T 'Gerenciar no navegador'}" Padding="12,4" MinHeight="28" Margin="4,0,0,0" ToolTip="{l:T 'Abre a página de extensões do navegador, onde dá para desativar ou remover'}"
-                                            Command="{Binding DataContext.OpenManagerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-            </DockPanel>
-        </Border>
-
-        <c:BusyOverlay Grid.RowSpan="3"/>
+        <c:BusyOverlay/>
     </Grid>
 </UserControl>

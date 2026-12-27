@@ -24,6 +24,8 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>O lote só varreu: os programas continuam instalados.</summary>
     private bool _batchScanOnly;
     private bool _resultsForceRemoval;
+    /// <summary>O programa varrido continua instalado e funcionando: a lista vem desmarcada e o aviso é mais forte.</summary>
+    private bool _resultsStillInstalled;
 
     public MainViewModel()
     {
@@ -48,7 +50,7 @@ public sealed class MainViewModel : ObservableObject
         GoogleWhatIsCommand = new RelayCommand(() =>
         {
             if (SelectedApp is null) return;
-            ProcessUtil.GoogleSearch("o que é " + SelectedApp.Name + " é seguro remover");
+            ProcessUtil.GoogleSearch(L.F("o que é {0} é seguro remover", SelectedApp.Name));
         }, () => SelectedApp is not null);
         NeverSuggestCommand = new RelayCommand(p =>
         {
@@ -93,7 +95,7 @@ public sealed class MainViewModel : ObservableObject
             }
         });
         RestorePointCommand = new RelayCommand(() => _ = CreateRestorePointAsync(), () => !IsBusy);
-        CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy && _cts is not null);
+        CancelCommand = new RelayCommand(() => { _cts?.Cancel(); BusyText = L.T("Cancelando…"); }, () => IsBusy && _cts is { IsCancellationRequested: false });
         CloseResultsCommand = new RelayCommand(() => IsResultsOpen = false, () => !IsBusy);
         SelectAllCommand = new RelayCommand(() => SetSelection(_ => true));
         SelectNoneCommand = new RelayCommand(() => SetSelection(_ => false));
@@ -101,13 +103,15 @@ public sealed class MainViewModel : ObservableObject
         RemoveSelectedCommand = new RelayCommand(() => _ = RemoveSelectedAsync(), () => IsResultsOpen && !IsBusy && Leftovers.Any(i => i.IsSelected && !IsDone(i)));
         RescanCommand = new RelayCommand(() =>
         {
-            if (_resultsApp is not null) _ = ScanAndShowAsync(_resultsApp, _resultsForceRemoval);
+            if (_resultsApp is not null) _ = ScanAndShowAsync(_resultsApp, _resultsForceRemoval, _resultsStillInstalled);
             else if (_batchApps is not null) _ = ScanBatchAndShowAsync(_batchApps, _batchForced, _batchScanOnly);
         }, () => (_resultsApp is not null || _batchApps is not null) && !IsBusy);
         OpenLogCommand = new RelayCommand(() => ProcessUtil.OpenFolder(Log.LogDirectory));
 
         OpenBackupsCommand = new RelayCommand(() => { Directory.CreateDirectory(Log.BackupDirectory); ProcessUtil.OpenFolder(Log.BackupDirectory); });
         ClearSearchCommand = new RelayCommand(() => SearchText = "");
+        ClearFiltersCommand = new RelayCommand(() => { Filter = FilterMode.All; SearchText = ""; });
+        ExportCommand = new RelayCommand(Export, () => !AppsView.IsEmpty);
 
         Log.MessageLogged += line => Application.Current?.Dispatcher.BeginInvoke(() => LastLog = line);
     }
@@ -202,9 +206,10 @@ public sealed class MainViewModel : ObservableObject
     public InstalledApp? SelectedApp
     {
         get => _selectedApp;
-        set { if (Set(ref _selectedApp, value)) { OnPropertyChanged(nameof(HasSelection)); OnPropertyChanged(nameof(SelectedCommandText)); RelayCommand.Refresh(); } }
+        set { if (Set(ref _selectedApp, value)) { OnPropertyChanged(nameof(HasSelection)); OnPropertyChanged(nameof(SelectedCommandText)); OnPropertyChanged(nameof(InstallFolderText)); RelayCommand.Refresh(); } }
     }
     public bool HasSelection => SelectedApp is not null;
+    public string InstallFolderText => SelectedApp?.InstallLocation is { Length: > 0 } p ? p : L.T("não informada pelo programa");
     public string SelectedCommandText
     {
         get
@@ -240,6 +245,8 @@ public sealed class MainViewModel : ObservableObject
         CountText = shown == total
             ? total + L.T(" aplicativos • ") + Format.Bytes(bytes)
             : shown + L.T(" de ") + total + L.T(" aplicativos");
+        IsListEmpty = shown == 0 && !IsLoading;
+        OnPropertyChanged(nameof(ShowFirstLoad));
         OnPropertyChanged(nameof(AllVisibleChecked));
     }
 
@@ -273,7 +280,14 @@ public sealed class MainViewModel : ObservableObject
     public bool IsBusy { get => _isBusy; private set { if (Set(ref _isBusy, value)) RelayCommand.Refresh(); } }
 
     private bool _isLoading;
-    public bool IsLoading { get => _isLoading; private set { if (Set(ref _isLoading, value)) RelayCommand.Refresh(); } }
+    public bool IsLoading { get => _isLoading; private set { if (Set(ref _isLoading, value)) { OnPropertyChanged(nameof(ShowFirstLoad)); RelayCommand.Refresh(); } } }
+
+    /// <summary>Indicador no meio da lista: só enquanto não há nada para mostrar.</summary>
+    public bool ShowFirstLoad => IsLoading && Apps.Count == 0;
+
+    private bool _isListEmpty;
+    /// <summary>Lista carregada, mas a pesquisa ou o filtro não deixou nada visível.</summary>
+    public bool IsListEmpty { get => _isListEmpty; private set => Set(ref _isListEmpty, value); }
 
     private string _busyTitle = "";
     public string BusyTitle { get => _busyTitle; private set => Set(ref _busyTitle, value); }
@@ -282,7 +296,7 @@ public sealed class MainViewModel : ObservableObject
     public string BusyText { get => _busyText; private set => Set(ref _busyText, value); }
 
     private string _statusText = L.T("Pronto.");
-    public string StatusText { get => _statusText; private set { if (Set(ref _statusText, value)) AppStatus.Set(value); } }
+    public string StatusText { get => _statusText; private set { Set(ref _statusText, value); AppStatus.Set(value); } }
 
     private string _lastLog = "";
     public string LastLog { get => _lastLog; private set => Set(ref _lastLog, value); }
@@ -406,14 +420,16 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand OpenLogCommand { get; }
     public RelayCommand OpenBackupsCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
+    public RelayCommand ClearFiltersCommand { get; }
+    public RelayCommand ExportCommand { get; }
 
     // ------------------------------------------------------------------------------------------------ loading
 
     public async Task LoadAsync()
     {
         _loadCts?.Cancel();
-        _loadCts = new CancellationTokenSource();
-        var ct = _loadCts.Token;
+        var cts = _loadCts = new CancellationTokenSource();
+        var ct = cts.Token;
         IsLoading = true;
         StatusText = L.T("Lendo programas instalados…");
         var previous = SelectedApp;
@@ -423,11 +439,11 @@ public sealed class MainViewModel : ObservableObject
             if (ct.IsCancellationRequested) return;
             foreach (var old in Apps) old.PropertyChanged -= OnAppChecked;
             Apps.Clear();
+            SelectedApp = null;
             CheckedCount = 0;
             foreach (var a in programs) { a.PropertyChanged += OnAppChecked; Apps.Add(a); }
             UpdateCounts();
-            if (previous is not null)
-                SelectedApp = Apps.FirstOrDefault(a => a.Name == previous.Name && a.Version == previous.Version && a.Kind == previous.Kind);
+            Reselect(previous);
             StatusText = programs.Count + L.T(" programas encontrados. Consultando a Microsoft Store…");
             _ = LoadIconsAsync(programs, ct);
 
@@ -435,6 +451,7 @@ public sealed class MainViewModel : ObservableObject
             if (ct.IsCancellationRequested) return;
             foreach (var a in store) { a.PropertyChanged += OnAppChecked; Apps.Add(a); }
             UpdateCounts();
+            Reselect(previous);
             StatusText = programs.Count + L.T(" programas e ") + store.Count + L.T(" apps da Microsoft Store.");
             _ = LoadIconsAsync(store, ct);
         }
@@ -444,7 +461,46 @@ public sealed class MainViewModel : ObservableObject
             Log.Error("Falha ao carregar lista", ex);
             StatusText = L.T("Erro ao carregar a lista: ") + ex.Message;
         }
-        finally { IsLoading = false; }
+        finally
+        {
+            // uma recarga mais nova pode ter cancelado esta: quem apaga o indicador é a última
+            if (ReferenceEquals(_loadCts, cts))
+            {
+                IsLoading = false;
+                UpdateCounts();
+            }
+        }
+    }
+
+    /// <summary>Volta a selecionar o programa que estava aberto antes de recarregar (os da Store chegam depois).</summary>
+    private void Reselect(InstalledApp? previous)
+    {
+        if (previous is null || SelectedApp is not null) return;
+        SelectedApp = Apps.FirstOrDefault(a => a.Name == previous.Name && a.Version == previous.Version && a.Kind == previous.Kind);
+    }
+
+    /// <summary>Salva em CSV ou texto a lista que está na tela (pesquisa, filtro e ordem atuais).</summary>
+    private void Export()
+    {
+        var apps = AppsView.Cast<InstalledApp>().ToList();
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = L.T("Exportar lista de programas"),
+            FileName = L.T("Programas instalados") + " " + DateTime.Now.ToString("yyyy-MM-dd"),
+            Filter = L.T("Planilha CSV") + " (*.csv)|*.csv|" + L.T("Texto") + " (*.txt)|*.txt",
+            AddExtension = true
+        };
+        if (dlg.ShowDialog(Owner) != true) return;
+        try
+        {
+            ProgramListExport.Save(dlg.FileName, apps);
+            StatusText = L.P(apps.Count, "{0} programa exportado para ", "{0} programas exportados para ") + dlg.FileName;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Falha ao exportar a lista de programas", ex);
+            ConfirmDialog.Show(Owner, L.T("Não foi possível exportar"), ex.Message, "OK", info: true);
+        }
     }
 
     private static Task LoadIconsAsync(IEnumerable<InstalledApp> apps, CancellationToken ct) => Task.Run(() =>
@@ -473,7 +529,7 @@ public sealed class MainViewModel : ObservableObject
             var msg = forceRemoval
                 ? L.T("O desinstalador oficial será ignorado. O LiberaEspaço vai finalizar processos, varrer o sistema e remover diretamente os arquivos, pastas e chaves de registro de:\n\n") + app.Name +
                   L.T("\n\nUse isto quando o desinstalador original estiver quebrado ou ausente.")
-                : "Executar o desinstalador de:\n\n" + app.Name + (app.Publisher.Length > 0 ? "\n" + app.Publisher : "") +
+                : L.T("Executar o desinstalador de:\n\n") + app.Name + (app.Publisher.Length > 0 ? "\n" + app.Publisher : "") +
                   "\n\n" + (QuietMode ? L.T("Modo silencioso ativado: o desinstalador tentará rodar sem perguntas.") : L.T("O desinstalador do fabricante será aberto; siga as instruções dele.")) +
                   L.T("\n\nAo terminar, será feita a varredura profunda de resquícios.");
             if (!ConfirmDialog.Ask(forceRemoval ? "programs.force-remove" : "programs.uninstall", title, msg, forceRemoval ? L.T("Remover à força") : L.T("Desinstalar"), danger: forceRemoval)) return;
@@ -525,7 +581,7 @@ public sealed class MainViewModel : ObservableObject
             }
 
             if (!scanOnly && !notRemoved) SettingsService.AddUninstalled(1);
-            await ScanCoreAsync(app, forceRemoval, ct);
+            await ScanCoreAsync(app, forceRemoval, stillInstalled: scanOnly || notRemoved, ct);
         }
         catch (OperationCanceledException)
         {
@@ -535,7 +591,7 @@ public sealed class MainViewModel : ObservableObject
         {
             Log.Error("Falha no fluxo de desinstalação", ex);
             StatusText = L.T("Erro: ") + ex.Message;
-            ConfirmDialog.Show(Owner, "Erro", ex.Message, "OK", info: true);
+            ConfirmDialog.Show(Owner, L.T("Erro"), ex.Message, "OK", info: true);
         }
         finally
         {
@@ -545,32 +601,36 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private async Task ScanAndShowAsync(InstalledApp app, bool forceRemoval)
+    private async Task ScanAndShowAsync(InstalledApp app, bool forceRemoval, bool stillInstalled)
     {
         if (IsBusy) return;
         _cts = new CancellationTokenSource();
         IsBusy = true;
-        try { await ScanCoreAsync(app, forceRemoval, _cts.Token); }
+        try { await ScanCoreAsync(app, forceRemoval, stillInstalled, _cts.Token); }
         catch (OperationCanceledException) { StatusText = L.T("Varredura cancelada."); }
-        catch (Exception ex) { Log.Error("Falha na varredura", ex); StatusText = "Erro: " + ex.Message; }
+        catch (Exception ex) { Log.Error("Falha na varredura", ex); StatusText = L.T("Erro: ") + ex.Message; }
         finally { IsBusy = false; _cts = null; }
     }
 
-    private async Task ScanCoreAsync(InstalledApp app, bool forceRemoval, CancellationToken ct)
+    private async Task ScanCoreAsync(InstalledApp app, bool forceRemoval, bool stillInstalled, CancellationToken ct)
     {
         BusyTitle = L.T("Varredura profunda: ") + app.Name;
-        BusyText = "Iniciando…";
+        BusyText = L.T("Iniciando…");
         var progress = new Progress<string>(s => BusyText = s);
         var started = DateTime.Now;
         var items = await LeftoverScanner.ScanAsync(app, progress, ct);
 
+        // entrada quebrada é resto de programa: não há nada funcionando para proteger
+        stillInstalled = stillInstalled && !app.IsBroken;
         _resultsApp = app;
         _batchApps = null;
+        _resultsStillInstalled = stillInstalled;
         _resultsForceRemoval = forceRemoval;
         ResultsIsForce = forceRemoval || ForceMode;
         Leftovers.Clear();
         foreach (var i in items)
         {
+            if (stillInstalled) i.IsSelected = false;
             i.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LeftoverItem.IsSelected)) UpdateResultsSummary(); };
             Leftovers.Add(i);
         }
@@ -580,7 +640,9 @@ public sealed class MainViewModel : ObservableObject
         ResultsSubtitle = items.Count == 0
             ? L.T("Nenhum resquício encontrado. O sistema está limpo deste programa.")
             : items.Count + L.T(" itens encontrados em ") + (DateTime.Now - started).TotalSeconds.ToString("0.#") + " s" + (bytes > 0 ? " • " + Format.Bytes(bytes) + L.T(" em disco") : "") +
-              L.T(". Revise a lista: itens de confiança baixa vêm desmarcados.");
+              (stillInstalled
+                  ? ". " + L.T("O programa continua instalado: a lista inclui arquivos em uso e vem toda desmarcada.")
+                  : L.T(". Revise a lista: itens de confiança baixa vêm desmarcados."));
         UpdateResultsSummary();
         IsResultsOpen = true;
         StatusText = L.T("Varredura concluída: ") + items.Count + L.T(" resquícios de ") + app.Name + ".";
@@ -597,20 +659,20 @@ public sealed class MainViewModel : ObservableObject
 
         var force = ForceMode || _resultsForceRemoval;
         bool ForceFor(string owner) => force || _batchForced.Contains(owner);
-        var stillInstalled = app is null && _batchScanOnly;
+        var stillInstalled = app is null ? _batchScanOnly : _resultsStillInstalled;
         var bytes = selected.Sum(i => i.SizeBytes);
         var lowCount = selected.Count(i => i.Confidence == Confidence.Low);
-        var msg = L.T("Remover permanentemente ") + selected.Count + L.T(" itens de ") + resultsName + (bytes > 0 ? " (" + Format.Bytes(bytes) + ")" : "") + "?" +
-                  L.T("\n\nArquivos e pastas são excluídos definitivamente (não vão para a Lixeira). Chaves de registro são exportadas para backup antes da exclusão.") +
-                  (lowCount > 0 ? L.T("\n\nAtenção: ") + lowCount + L.T(" itens de confiança BAIXA estão marcados. Confira se realmente pertencem ao programa.") : "") +
-                  (stillInstalled ? "\n\n" + L.T("ATENÇÃO: estes programas não foram desinstalados. Remover estes itens pode fazer com que parem de funcionar.") : "") +
+        var msg = L.P(selected.Count, "Remover {0} item de ", "Remover {0} itens de ") + resultsName + (bytes > 0 ? " (" + Format.Bytes(bytes) + ")" : "") + "?" +
+                  L.T("\n\nArquivos e pastas vão para a Lixeira; o que não couber nela é apagado de vez. Chaves de registro ganham backup antes da exclusão.") +
+                  (lowCount > 0 ? "\n\n" + L.P(lowCount, "Atenção: {0} item de confiança baixa está marcado. Confira se é mesmo do programa.", "Atenção: {0} itens de confiança baixa estão marcados. Confira se são mesmo do programa.") : "") +
+                  (stillInstalled ? "\n\n" + (app is null ? L.T("Atenção: estes programas não foram desinstalados. Remover estes itens pode fazer com que parem de funcionar.") : L.T("Atenção: este programa não foi desinstalado. Remover estes itens pode fazer com que pare de funcionar.")) : "") +
                   (force || (app is null && selected.Any(i => ForceFor(i.Owner))) ? L.T("\n\nModo forçado: processos em uso serão finalizados, a posse dos arquivos será tomada e o que não puder ser apagado agora será agendado para a próxima reinicialização.") : "");
-        if (!ConfirmDialog.Ask(stillInstalled ? "programs.remove-scanned" : "programs.remove-leftovers", L.T("Confirmar remoção"), msg, L.T("Remover ") + selected.Count + L.T(" itens"), danger: true)) return;
+        if (!ConfirmDialog.Ask(stillInstalled ? "programs.remove-scanned" : "programs.remove-leftovers", L.T("Confirmar remoção"), msg, L.P(selected.Count, "Remover {0} item", "Remover {0} itens"), danger: true)) return;
 
         _cts = new CancellationTokenSource();
         IsBusy = true;
         BusyTitle = L.T("Removendo resquícios de ") + resultsName;
-        BusyText = "Preparando…";
+        BusyText = L.T("Preparando…");
         try
         {
             var progress = new Progress<string>(s => BusyText = s);
@@ -646,7 +708,7 @@ public sealed class MainViewModel : ObservableObject
                     summary.Scheduled + L.T(" itens estavam em uso e serão apagados na próxima reinicialização do Windows."), "OK", info: true);
         }
         catch (OperationCanceledException) { StatusText = L.T("Remoção cancelada."); UpdateResultsSummary(); }
-        catch (Exception ex) { Log.Error("Falha na remoção", ex); StatusText = "Erro: " + ex.Message; }
+        catch (Exception ex) { Log.Error("Falha na remoção", ex); StatusText = L.T("Erro: ") + ex.Message; }
         finally { IsBusy = false; _cts = null; }
     }
 
@@ -860,7 +922,6 @@ public sealed class MainViewModel : ObservableObject
         if (!ConfirmDialog.Ask("programs.restore-point", L.T("Ponto de restauração"),
                 L.T("Criar um ponto de restauração do sistema agora? Isso permite desfazer alterações no registro e em arquivos do sistema caso algo dê errado.\n\nPode levar de alguns segundos a um minuto."),
                 L.T("Criar ponto"))) return;
-        _cts = new CancellationTokenSource();
         IsBusy = true;
         BusyTitle = L.T("Criando ponto de restauração");
         BusyText = L.T("Aguarde, o Windows está gravando o estado atual…");
@@ -870,6 +931,7 @@ public sealed class MainViewModel : ObservableObject
             StatusText = message;
             ConfirmDialog.Show(Owner, ok ? L.T("Ponto de restauração criado") : L.T("Não foi possível criar o ponto"), message, "OK", info: true);
         }
-        finally { IsBusy = false; _cts = null; }
+        catch (Exception ex) { Log.Error("Falha ao criar ponto de restauração", ex); StatusText = L.T("Erro: ") + ex.Message; }
+        finally { IsBusy = false; }
     }
 }

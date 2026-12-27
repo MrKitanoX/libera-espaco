@@ -3,12 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:LiberaEspaco"
         Title="LiberaEspaço"
-        Width="540" SizeToContent="Height" MinHeight="180"
+        Width="500" SizeToContent="Height" MinHeight="180"
         WindowStartupLocation="CenterOwner"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
         FontFamily="Segoe UI Variable Text, Segoe UI" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
-    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14" Margin="12">
+    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="16" Margin="12">
         <Border.Effect>
             <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.55" Color="Black"/>
         </Border.Effect>
@@ -17,30 +17,33 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal">
-                <Border x:Name="IconBadge" Width="36" Height="36" CornerRadius="10" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center">
-                    <TextBlock x:Name="IconGlyph" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"
+            <DockPanel>
+                <Border x:Name="IconBadge" Width="34" Height="34" CornerRadius="10" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Top">
+                    <TextBlock x:Name="IconGlyph" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
                                Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <TextBlock x:Name="TitleText" Margin="14,0,0,0" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                           TextWrapping="Wrap" MaxWidth="420"/>
-            </StackPanel>
+                <TextBlock x:Name="TitleText" Margin="12,0,0,0" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
+                           TextWrapping="Wrap" TextTrimming="None"/>
+            </DockPanel>
 
-            <ScrollViewer Grid.Row="1" Margin="0,16,0,0" MaxHeight="420" VerticalScrollBarVisibility="Auto">
-                <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="13.5" LineHeight="20" Foreground="{StaticResource TextDimBrush}"/>
+            <ScrollViewer Grid.Row="1" Margin="0,14,0,0" MaxHeight="380" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="MessageText" TextWrapping="Wrap" TextTrimming="None" FontSize="13" LineHeight="19" Foreground="{StaticResource TextDimBrush}"/>
             </ScrollViewer>
 
-            <Grid Grid.Row="2" Margin="0,22,0,0">
-                <CheckBox x:Name="DontAskBox" VerticalAlignment="Center" Visibility="Collapsed" AutomationProperties.Name="Não mostrar este aviso novamente">
-                    <TextBlock x:Name="DontAskText" Text="{l:T 'Não mostrar este aviso novamente'}" FontSize="12" Foreground="{StaticResource TextDimBrush}"/>
-                </CheckBox>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="CancelButton" Content="{l:T 'Cancelar'}" MinWidth="100" Click="Cancel_Click" IsCancel="True"/>
-                    <Button x:Name="OkButton" Content="OK" MinWidth="120" Margin="10,0,0,0" Click="Ok_Click" IsDefault="True" Style="{StaticResource AccentButton}"/>
-                </StackPanel>
-            </Grid>
+            <!-- em linha própria: ao lado dos botões, um texto mais longo ficaria por cima deles -->
+            <CheckBox x:Name="DontAskBox" Grid.Row="2" Margin="0,16,0,0" HorizontalAlignment="Left" Visibility="Collapsed" AutomationProperties.Name="Não mostrar este aviso novamente">
+                <TextBlock Text="{l:T 'Não mostrar este aviso novamente'}" FontSize="12" Foreground="{StaticResource TextDimBrush}"/>
+            </CheckBox>
+            <StackPanel Grid.Row="3" Margin="0,20,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelButton" Content="{l:T 'Cancelar'}" MinWidth="100" Click="Cancel_Click" IsCancel="True"/>
+                <Button x:Name="OkButton" MinWidth="110" Margin="8,0,0,0" Click="Ok_Click" IsDefault="True" Style="{StaticResource AccentButton}">
+                    <!-- cor explícita: o estilo geral de TextBlock deixaria o texto escuro no tema claro -->
+                    <TextBlock x:Name="OkText" Text="OK" Foreground="White"/>
+                </Button>
+            </StackPanel>
         </Grid>
     </Border>
 </Window>
