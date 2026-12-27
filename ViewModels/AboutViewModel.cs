@@ -88,7 +88,7 @@ public sealed class AboutViewModel : ObservableObject
     public IReadOnlyList<string> Principles { get; } =
     [
         L.T("Sem anúncios, sem telemetria e sem coleta de dados."),
-        L.T("Só usa a internet em três casos: consultar nova versão no GitHub (dá para desligar em Configurações), procurar e baixar atualizações pelo winget na página Atualizações, e medir a velocidade pela Cloudflare quando você clica em testar."),
+        L.T("Só usa a internet em três casos: consultar nova versão no GitHub (dá para desligar em Configurações), procurar e baixar atualizações pelo winget na página Atualizações, e testar a velocidade (Cloudflare ou LibreSpeed) e comparar servidores DNS quando você clica."),
         L.T("Nunca remove o que pertence a outro programa instalado."),
         L.T("Itens de confiança baixa vêm desmarcados: você sempre revisa antes."),
         L.T("Código aberto: qualquer pessoa pode conferir o que o programa faz."),

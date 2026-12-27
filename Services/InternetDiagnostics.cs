@@ -4,7 +4,7 @@ using LiberaEspaco.Models;
 
 namespace LiberaEspaco.Services;
 
-/// <summary>--diag speedtest: roda o teste de verdade. "--diag speedtest link" só mostra o adaptador, sem usar a rede.</summary>
+/// <summary>--diag speedtest: roda o teste de verdade. "--diag speedtest link" só mostra o adaptador, sem usar a rede; "--diag speedtest reserva" vai direto ao segundo servidor.</summary>
 public static class InternetDiagnostics
 {
     public static async Task RunAsync(string[] args, StringBuilder sb)
@@ -25,7 +25,9 @@ public static class InternetDiagnostics
         var allocated = GC.GetTotalAllocatedBytes();
         try
         {
-            var r = await new SpeedTestService().RunAsync(progress, CancellationToken.None);
+            var r = await new SpeedTestService(backup: BackupSpeedServers.FindAsync).RunAsync(progress, CancellationToken.None,
+                Diagnostics.Arg(args, 0) == "reserva" ? new SpeedTestException("pedido no diagnóstico", refused: true) : null);
+            sb.AppendLine("servidor: " + (r.Server ?? "Cloudflare") + (r.UploadServer is null ? "" : ", upload: " + r.UploadServer));
             foreach (var l in live) sb.AppendLine(l);
             sb.AppendLine("download: " + SpeedTestMath.FormatMbps(r.DownloadMbps) + " Mbps");
             sb.AppendLine("upload: " + SpeedTestMath.FormatMbps(r.UploadMbps) + " Mbps");

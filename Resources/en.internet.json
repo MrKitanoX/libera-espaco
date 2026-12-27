@@ -1,10 +1,8 @@
 {
- "Usa servidores da Cloudflare, só quando você clica. Gasta cerca de 200 MB a 100 Mbps e 500 MB a 1 Gbps.": "Uses Cloudflare servers, only when you click. Takes about 200 MB of data at 100 Mbps and 500 MB at 1 Gbps.",
  "Testar agora": "Test now",
  "Andamento do teste": "Test progress",
  "Download": "Download",
  "Upload": "Upload",
- "Tempo de ida e volta até o servidor da Cloudflare mais próximo. Quanto menor, melhor.": "Round trip time to the nearest Cloudflare server. Lower is better.",
  "Ping": "Ping",
  "Jogos e chamadas podem travar enquanto alguém baixa ou envia arquivos.": "Games and calls may lag while someone downloads or uploads files.",
  "Quanto o ping varia de uma medição para a outra. Quanto menor, mais estável.": "How much the ping changes between measurements. Lower is steadier.",
@@ -118,5 +116,19 @@
  "Endereço principal": "Main address",
  "Reserva (opcional)": "Backup (optional)",
  "Desfazer troca": "Undo change",
- "Volta ao DNS de antes da última troca": "Goes back to the DNS used before the last change"
+ "Volta ao DNS de antes da última troca": "Goes back to the DNS used before the last change",
+ "Só testa quando você clica. Gasta cerca de 200 MB a 100 Mbps e 500 MB a 1 Gbps.": "Only tests when you click. Takes about 200 MB of data at 100 Mbps and 500 MB at 1 Gbps.",
+ "Tempo de ida e volta até o servidor do teste. Quanto menor, melhor.": "Round trip time to the test server. Lower is better.",
+ "Medido em: {0}": "Measured at: {0}",
+ "até {0}": "to {0}",
+ "Cloudflare e {0}": "Cloudflare and {0}",
+ "O segundo servidor também não respondeu.": "The second server did not reply either.",
+ "A Cloudflare recusou o upload, medido então em {0}.": "Cloudflare refused the upload, so it was measured at {0}.",
+ "A Cloudflare recusou o teste, feito então em {0}. Por ser mais longe, o ping sai mais alto e a velocidade pode sair menor.": "Cloudflare refused the test, so it ran at {0}. Being farther away, it shows a higher ping and may show a lower speed.",
+ "Nova York": "New York",
+ "Londres": "London",
+ "Atlanta": "Atlanta",
+ "Los Angeles": "Los Angeles",
+ "Frankfurt": "Frankfurt",
+ "Chicago": "Chicago"
 }

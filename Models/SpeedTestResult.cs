@@ -18,4 +18,8 @@ public sealed record SpeedTestResult
     public long BytesUsed { get; init; }
     public ConnectionKind Connection { get; init; }
     public double? LinkMbps { get; init; }
+    /// <summary>Servidor que mediu, quando não foi a Cloudflare.</summary>
+    public string? Server { get; init; }
+    /// <summary>Servidor do upload, quando a Cloudflare recusou só essa parte.</summary>
+    public string? UploadServer { get; init; }
 }

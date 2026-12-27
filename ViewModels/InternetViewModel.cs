@@ -15,6 +15,7 @@ public sealed class SpeedHistoryRow(SpeedTestResult r)
 {
     public SpeedTestResult Result { get; } = r;
     public string WhenText { get; } = InternetViewModel.WhenText(r.When);
+    public string ServerText { get; } = L.F("Medido em: {0}", InternetViewModel.ServerText(r));
     public string ConnectionText { get; } = InternetViewModel.KindText(r.Connection);
     public string DownloadText { get; } = SpeedTestMath.FormatMbps(r.DownloadMbps) + " Mbps";
     public string UploadText { get; } = r.UploadMbps is null ? "–" : SpeedTestMath.FormatMbps(r.UploadMbps) + " Mbps";
@@ -24,8 +25,9 @@ public sealed class SpeedHistoryRow(SpeedTestResult r)
 public sealed class InternetViewModel : PageViewModel
 {
     private SpeedTestResult? _last;
-    /// <summary>A Cloudflare pediu para esperar até esta hora: antes disso o botão só avisa, sem acessar a rede.</summary>
+    /// <summary>A Cloudflare pediu para esperar até esta hora: antes disso o teste vai direto ao segundo servidor.</summary>
     private DateTime _blockedUntil;
+    private SpeedTestException? Blocked => _blockedUntil > DateTime.Now ? new(SpeedTestService.LimitMessage(_blockedUntil - DateTime.Now), retryAfter: _blockedUntil - DateTime.Now, refused: true) : null;
 
     public InternetViewModel()
     {
@@ -62,7 +64,6 @@ public sealed class InternetViewModel : PageViewModel
 
     private async Task StartAsync()
     {
-        if (_blockedUntil > DateTime.Now) { ErrorText = SpeedTestService.LimitMessage(_blockedUntil - DateTime.Now); return; }
         ErrorText = "";
         await RunBusyAsync(L.T("Medindo o ping"), async ct =>
         {
@@ -73,7 +74,8 @@ public sealed class InternetViewModel : PageViewModel
             PingNote = "";
             try
             {
-                var result = await Task.Run(() => new SpeedTestService().RunAsync(new Progress<SpeedProgress>(ShowProgress), ct), CancellationToken.None);
+                var result = await Task.Run(() => new SpeedTestService(backup: BackupSpeedServers.FindAsync).RunAsync(new Progress<SpeedProgress>(ShowProgress), ct, Blocked,
+                    refused => { if (refused.RetryAfter is { } wait) _blockedUntil = DateTime.Now + wait; }), CancellationToken.None);
                 var (history, link) = await Task.Run(() =>
                 {
                     List<SpeedTestResult>? saved = null;
@@ -93,7 +95,6 @@ public sealed class InternetViewModel : PageViewModel
             {
                 Log.Error("Teste de velocidade", ex.InnerException ?? ex);
                 ErrorText = ex.Message;
-                if (ex.RetryAfter is { } wait) _blockedUntil = DateTime.Now + wait;
                 ShowConnection(await Task.Run(ConnectionInfoService.GetCurrent));
             }
         }, readOnly: true);
@@ -111,6 +112,7 @@ public sealed class InternetViewModel : PageViewModel
             SpeedPhase.Download => L.T("Medindo o download"),
             _ => L.T("Medindo o upload")
         };
+        if (p.Server is not null) Headline += "  •  " + p.Server;
         var ping = p.Phase == SpeedPhase.Ping;
         LiveValue = ping ? SpeedTestMath.FormatMs(p.Value) : SpeedTestMath.FormatMbps(p.Value);
         LiveUnit = ping ? "ms" : "Mbps";
@@ -125,7 +127,7 @@ public sealed class InternetViewModel : PageViewModel
         HasResult = r is not null;
         Headline = r is null ? L.T("Nenhum teste ainda") : SpeedTestMath.Headline(r.DownloadMbps);
         Detail = r is null ? L.T("Leva cerca de 20 segundos.")
-            : WhenText(r.When) + "  •  " + KindText(r.Connection) + "  •  " + L.F("{0} usados", Format.Bytes(r.BytesUsed));
+            : WhenText(r.When) + "  •  " + KindText(r.Connection) + "  •  " + ServerText(r) + "  •  " + L.F("{0} usados", Format.Bytes(r.BytesUsed));
         DownloadText = SpeedTestMath.FormatMbps(r?.DownloadMbps);
         UploadText = SpeedTestMath.FormatMbps(r?.UploadMbps);
         PingText = SpeedTestMath.FormatMs(r?.PingMs);
@@ -134,12 +136,17 @@ public sealed class InternetViewModel : PageViewModel
         PingNote = r?.LoadedPingMs is null || r.PingMs is null ? ""
             : r.LoadedPingMs > r.PingMs ? L.F("{0} ms com a rede ocupada", SpeedTestMath.FormatMs(r.LoadedPingMs))
             : L.T("Não sobe com a rede ocupada");
+        // de um servidor em outro país, o ping não diz nada sobre jogos daqui
+        if (r?.Server is { } far) PingNote = L.F("até {0}", far);
+        ServerNotice = r is null || r.Server is null && r.UploadServer is null ? ""
+            : r.Server is null ? L.F("A Cloudflare recusou o upload, medido então em {0}.", r.UploadServer)
+            : L.F("A Cloudflare recusou o teste, feito então em {0}. Por ser mais longe, o ping sai mais alto e a velocidade pode sair menor.", r.Server);
         Usages = r is null ? [] :
         [
             Usage("\uE7F4", L.T("Vídeo em 4K"), SpeedTestMath.Video4K(r.DownloadMbps), L.T("Bom a partir de 25 Mbps de download; no limite a partir de 15.")),
-            Usage("\uE8AA", L.T("Chamadas de vídeo"), SpeedTestMath.VideoCalls(r.DownloadMbps, r.UploadMbps, r.PingMs, r.JitterMs),
+            Usage("\uE8AA", L.T("Chamadas de vídeo"), SpeedTestMath.VideoCalls(r.DownloadMbps, r.UploadMbps, r.Server is null ? r.PingMs : null, r.JitterMs),
                 L.T("Bom com 4 Mbps de download e de upload, ping até 150 ms e oscilação até 30 ms.")),
-            Usage("\uE7FC", L.T("Jogos online"), SpeedTestMath.OnlineGames(r.DownloadMbps, r.UploadMbps, r.PingMs, r.JitterMs),
+            Usage("\uE7FC", L.T("Jogos online"), SpeedTestMath.OnlineGames(r.DownloadMbps, r.UploadMbps, r.Server is null ? r.PingMs : null, r.JitterMs),
                 L.T("Bom com 10 Mbps de download, 2 de upload, ping até 50 ms e oscilação até 10 ms. O ping até o servidor do jogo pode ser maior.")),
             new("\uE896", L.T("Baixar 50 GB"), UsageLevel.Unknown, SpeedTestMath.FormatDuration(SpeedTestMath.DownloadTime(r.DownloadMbps)),
                 L.T("Tempo se o servidor do download acompanhar a sua velocidade."))
@@ -207,6 +214,8 @@ public sealed class InternetViewModel : PageViewModel
         }
     }
 
+    public static string ServerText(SpeedTestResult r) => r.Server ?? (r.UploadServer is null ? "Cloudflare" : L.F("Cloudflare e {0}", r.UploadServer));
+
     public static string WhenText(DateTime when) => when.Date == DateTime.Today ? L.F("Hoje, {0}", when.ToString("HH:mm")) : when.ToString("g");
 
     public static string KindText(ConnectionKind kind) => kind switch
@@ -223,6 +232,8 @@ public sealed class InternetViewModel : PageViewModel
     private string _headline = "", _detail = "", _error = "", _live = "–", _liveUnit = "Mbps";
     public string Headline { get => _headline; private set => Set(ref _headline, value); }
     public string Detail { get => _detail; private set => Set(ref _detail, value); }
+    private string _serverNotice = "";
+    public string ServerNotice { get => _serverNotice; private set => Set(ref _serverNotice, value); }
     public string ErrorText { get => _error; private set => Set(ref _error, value); }
     public string LiveValue { get => _live; private set => Set(ref _live, value); }
     public string LiveUnit { get => _liveUnit; private set => Set(ref _liveUnit, value); }

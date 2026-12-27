@@ -11,11 +11,13 @@ namespace LiberaEspaco.Services;
 public enum SpeedPhase { Ping, Download, Upload }
 
 /// <summary>Andamento: valor ao vivo (ms no ping, Mbps nas outras) e 0..100 do teste inteiro.</summary>
-public sealed record SpeedProgress(SpeedPhase Phase, double? Value, double Percent, double? PingMs = null, double? JitterMs = null, double? DownloadMbps = null);
+public sealed record SpeedProgress(SpeedPhase Phase, double? Value, double Percent, double? PingMs = null, double? JitterMs = null, double? DownloadMbps = null, string? Server = null);
 
 /// <summary>Falha com mensagem pronta para mostrar ao usuário.</summary>
-public sealed class SpeedTestException(string message, Exception? inner = null, TimeSpan? retryAfter = null) : Exception(message, inner)
+public sealed class SpeedTestException(string message, Exception? inner = null, TimeSpan? retryAfter = null, bool refused = false) : Exception(message, inner)
 {
+    /// <summary>O servidor respondeu recusando o teste (limite de uso ou erro dele): outro servidor pode funcionar.</summary>
+    public bool Refused { get; } = refused;
     /// <summary>Quanto o servidor pediu para esperar antes de outro teste.</summary>
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }
@@ -23,6 +25,14 @@ public sealed class SpeedTestException(string message, Exception? inner = null, 
 public sealed record SpeedTestOptions
 {
     public Uri BaseUri { get; init; } = new("https://speed.cloudflare.com/");
+    /// <summary>Nome para mostrar. Null = Cloudflare.</summary>
+    public string? Server { get; init; }
+    public string PingPath { get; init; } = "__down?bytes=0";
+    /// <summary>Null = caminho da Cloudflare com <see cref="RequestBytes"/>.</summary>
+    public string? DownloadPath { get; init; }
+    public string UploadPath { get; init; } = "__up";
+    /// <summary>Null = <see cref="RequestBytes"/>.</summary>
+    public long? UploadRequestBytes { get; init; }
     public int PingSamples { get; init; } = 20;
     public double PingSeconds { get; init; } = 4;
     public double PhaseSeconds { get; init; } = 8;
@@ -42,14 +52,47 @@ public sealed record SpeedTestOptions
 
 /// <summary>
 /// Teste de velocidade contra os servidores públicos da Cloudflare. Só roda quando o usuário pede.
+/// Se ela recusar, o que falta é medido num segundo servidor (<paramref name="backup"/>), sem insistir na Cloudflare.
 /// Download conta os bytes lidos da conexão; upload conta os bytes que o outro lado confirmou (TCP), não os que só entraram no buffer.
 /// </summary>
-public sealed class SpeedTestService(SpeedTestOptions? options = null)
+public sealed class SpeedTestService(SpeedTestOptions? options = null, Func<CancellationToken, Task<SpeedTestOptions?>>? backup = null)
 {
     private const double SampleMs = 100;
     private readonly SpeedTestOptions _o = options ?? new SpeedTestOptions();
 
-    public async Task<SpeedTestResult> RunAsync(IProgress<SpeedProgress>? progress, CancellationToken ct)
+    /// <param name="blocked">Recusa ainda em vigor: vai direto ao segundo servidor.</param>
+    /// <param name="onRefused">Avisado quando o servidor principal recusa.</param>
+    public async Task<SpeedTestResult> RunAsync(IProgress<SpeedProgress>? progress, CancellationToken ct, SpeedTestException? blocked = null, Action<SpeedTestException>? onRefused = null)
+    {
+        SpeedTestResult? partial = null;
+        if (blocked is null)
+        {
+            try
+            {
+                var (result, uploadError) = await MeasureAsync(progress, null, ct);
+                if (uploadError is not { Refused: true }) return result;
+                (partial, blocked) = (result, uploadError);
+            }
+            catch (SpeedTestException ex) when (ex.Refused) { blocked = ex; }
+            onRefused?.Invoke(blocked);
+        }
+        if (backup is null) return partial ?? throw blocked;
+        Log.Info("Servidor principal recusou: " + blocked.Message + " Usando o segundo servidor.");
+        try
+        {
+            if (await backup(ct) is not { } other) throw new SpeedTestException("Nenhum servidor reserva respondeu.");
+            Log.Info("Segundo servidor: " + other.Server);
+            return (await new SpeedTestService(other).MeasureAsync(progress, partial, ct)).Result;
+        }
+        catch (SpeedTestException ex)
+        {
+            Log.Warn("Segundo servidor falhou: " + ex.Message);
+            return partial ?? throw new SpeedTestException(blocked.Message + " " + L.T("O segundo servidor também não respondeu."), ex, blocked.RetryAfter);
+        }
+    }
+
+    /// <param name="partial">Resultado sem upload de outro servidor: mede só o upload e completa.</param>
+    private async Task<(SpeedTestResult Result, SpeedTestException? UploadError)> MeasureAsync(IProgress<SpeedProgress>? progress, SpeedTestResult? partial, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (!_o.BaseUri.IsLoopback && !NetworkInterface.GetIsNetworkAvailable())
@@ -57,26 +100,31 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
         try
         {
             using var pingClient = NewClient(1, null);
+            if (partial is not null)
+            {
+                var rest = await UploadAsync(pingClient, progress, partial.PingMs, partial.JitterMs, partial.DownloadMbps, ct);
+                return (partial with { UploadMbps = rest.Mbps, UploadServer = rest.Mbps is null ? null : _o.Server, BytesUsed = partial.BytesUsed + rest.Bytes }, null);
+            }
             var pings = await PingPhaseAsync(pingClient, progress, ct);
             var ping = SpeedTestMath.Median(pings);
             var jitter = SpeedTestMath.Jitter(pings);
 
-            var down = await LoadPhaseAsync(SpeedPhase.Download, pingClient, v => progress?.Report(new(SpeedPhase.Download, v.Mbps, 15 + v.Part * 42, ping, jitter)), ct);
+            var down = await LoadPhaseAsync(SpeedPhase.Download, pingClient, v => progress?.Report(new(SpeedPhase.Download, v.Mbps, 15 + v.Part * 42, ping, jitter, null, _o.Server)), ct);
             if (down.Mbps is null) throw down.Error ?? new SpeedTestException(L.T("Não foi possível medir o download. Tente de novo."));
 
             // se o servidor recusar só o upload, o download medido continua valendo
-            var up = await LoadPhaseAsync(SpeedPhase.Upload, pingClient, v => progress?.Report(new(SpeedPhase.Upload, v.Mbps, 57 + v.Part * 43, ping, jitter, down.Mbps)), ct);
+            var up = await UploadAsync(pingClient, progress, ping, jitter, down.Mbps, ct);
             if (up.Mbps is null) Log.Warn("Upload não medido: " + (up.Error?.Message ?? "sem amostras"));
 
             var link = ConnectionInfoService.GetCurrent();
-            return new SpeedTestResult
+            return (new SpeedTestResult
             {
                 When = DateTime.Now,
                 DownloadMbps = down.Mbps.Value, UploadMbps = up.Mbps, PingMs = ping, JitterMs = jitter,
                 LoadedPingMs = down.LoadedPing is null ? up.LoadedPing : up.LoadedPing is null ? down.LoadedPing : Math.Max(down.LoadedPing.Value, up.LoadedPing.Value),
                 BytesUsed = down.Bytes + up.Bytes,
-                Connection = link?.Kind ?? ConnectionKind.Unknown, LinkMbps = link?.LinkMbps
-            };
+                Connection = link?.Kind ?? ConnectionKind.Unknown, LinkMbps = link?.LinkMbps, Server = _o.Server
+            }, up.Mbps is null ? up.Error as SpeedTestException : null);
         }
         catch (Exception) when (ct.IsCancellationRequested) { throw new OperationCanceledException(ct); }
         catch (SpeedTestException) { throw; }
@@ -94,7 +142,7 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
         for (var i = 0; i < _o.PingSamples && clock.Elapsed.TotalSeconds < _o.PingSeconds; i++)
         {
             if (await PingAsync(client, 5, ct) is { } ms) list.Add(ms);
-            progress?.Report(new(SpeedPhase.Ping, SpeedTestMath.Median(list), 15.0 * (i + 1) / _o.PingSamples));
+            progress?.Report(new(SpeedPhase.Ping, SpeedTestMath.Median(list), 15.0 * (i + 1) / _o.PingSamples, Server: _o.Server));
         }
         return list;
     }
@@ -105,7 +153,7 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         var start = Stopwatch.GetTimestamp();
-        using var resp = await client.GetAsync(new Uri(_o.BaseUri, "__down?bytes=0"), HttpCompletionOption.ResponseHeadersRead, limit.Token);
+        using var resp = await client.GetAsync(new Uri(_o.BaseUri, _o.PingPath), HttpCompletionOption.ResponseHeadersRead, limit.Token);
         var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         EnsureOk(resp);
         await resp.Content.CopyToAsync(Stream.Null, limit.Token);
@@ -183,6 +231,9 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
         return new(SpeedTestMath.Throughput(samples, _o.WarmupSeconds, _o.MinWindowSeconds), loaded, Interlocked.Read(ref state.Bytes), error);
     }
 
+    private Task<PhaseResult> UploadAsync(HttpClient pingClient, IProgress<SpeedProgress>? progress, double? ping, double? jitter, double? down, CancellationToken ct)
+        => LoadPhaseAsync(SpeedPhase.Upload, pingClient, v => progress?.Report(new(SpeedPhase.Upload, v.Mbps, 57 + v.Part * 43, ping, jitter, down, _o.Server)), ct);
+
     private async Task WorkerAsync(HttpClient client, byte[]? payload, PhaseState state, CancellationToken ct)
     {
         var buffer = payload is null ? new byte[128 * 1024] : null;
@@ -192,7 +243,7 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
             {
                 if (buffer is not null)
                 {
-                    using var resp = await client.GetAsync(new Uri(_o.BaseUri, "__down?bytes=" + _o.RequestBytes), HttpCompletionOption.ResponseHeadersRead, ct);
+                    using var resp = await client.GetAsync(new Uri(_o.BaseUri, _o.DownloadPath ?? "__down?bytes=" + _o.RequestBytes), HttpCompletionOption.ResponseHeadersRead, ct);
                     EnsureOk(resp);
                     await using var s = await resp.Content.ReadAsStreamAsync(ct);
                     int n;
@@ -200,8 +251,8 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
                 }
                 else
                 {
-                    using var content = new RepeatedContent(payload!, _o.RequestBytes, n => Interlocked.Add(ref state.Bytes, n));
-                    using var resp = await client.PostAsync(new Uri(_o.BaseUri, "__up"), content, ct);
+                    using var content = new RepeatedContent(payload!, _o.UploadRequestBytes ?? _o.RequestBytes, n => Interlocked.Add(ref state.Bytes, n));
+                    using var resp = await client.PostAsync(new Uri(_o.BaseUri, _o.UploadPath), content, ct);
                     EnsureOk(resp);
                 }
             }
@@ -276,7 +327,7 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null)
         var header = resp.Headers.RetryAfter;
         var wait = header?.Delta ?? (header?.Date is { } date ? date - DateTimeOffset.UtcNow : null);
         if (wait <= TimeSpan.Zero) wait = null;
-        throw new SpeedTestException(StatusMessage((int)resp.StatusCode, wait), retryAfter: wait);
+        throw new SpeedTestException(StatusMessage((int)resp.StatusCode, wait), retryAfter: wait, refused: (int)resp.StatusCode is 429 or 403 or >= 500 and not 511);
     }
 
     public static string StatusMessage(int status, TimeSpan? wait = null) => status switch

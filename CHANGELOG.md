@@ -3,7 +3,7 @@
 ## 2.0.0 — 2026-12-27
 
 ### Páginas novas
-- **Internet**: testa download, upload, ping e oscilação com servidores da Cloudflare, só quando você clica. Diz se a conexão serve para vídeo em 4K, chamadas e jogos, avisa quando o cabo ou o Wi-Fi limita a velocidade e guarda os últimos 50 testes no PC. O IP público não é guardado nem mostrado.
+- **Internet**: testa download, upload, ping e oscilação com servidores da Cloudflare, só quando você clica. Se ela recusar, usa um segundo servidor e mostra qual foi. Diz se a conexão serve para vídeo em 4K, chamadas e jogos, avisa quando o cabo ou o Wi-Fi limita a velocidade e guarda os últimos 50 testes no PC. O IP público não é guardado nem mostrado.
 - **Trocar o DNS** na página Internet: Cloudflare, Google, Quad9, OpenDNS, AdGuard ou os endereços que você digitar, com comparação do tempo de resposta. O servidor é testado antes e, se os sites pararem de abrir, a configuração anterior volta sozinha. "Desfazer troca" volta ao DNS de antes.
 - **Saúde dos discos**: estado, vida útil restante, temperatura, espaço usado, tempo ligado, total gravado e lido, erros e o que foi conferido em cada NVMe, SSD e HD, quando o disco informa. Avisa com o motivo em linguagem simples e orienta o backup. Inclui um teste de velocidade de leitura e gravação que não usa o cache do Windows.
 - **Meu computador**: processador, memória, placa de vídeo, monitores, placa-mãe, BIOS e Windows, com uso de CPU e memória ao vivo. "Copiar ficha" gera um texto para suporte sem nome do PC, do usuário ou número de série.

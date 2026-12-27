@@ -194,6 +194,44 @@ public class InternetTests
     }
 
     [Fact]
+    public async Task Recusa_da_Cloudflare_usa_o_segundo_servidor()
+    {
+        using var main = new FakeServer { DownloadStatus = 429 };
+        using var other = new FakeServer();
+        SpeedTestException? refused = null;
+        var r = await new SpeedTestService(Quick(main), _ => Task.FromResult<SpeedTestOptions?>(Quick(other) with { Server = "Outro" })).RunAsync(null, CancellationToken.None, onRefused: e => refused = e);
+        Assert.Equal("Outro", r.Server);
+        Assert.True(r.DownloadMbps > 0 && r.UploadMbps > 0);
+        Assert.Equal(TimeSpan.FromSeconds(3571), refused!.RetryAfter);
+    }
+
+    [Fact]
+    public async Task Upload_recusado_e_completado_no_segundo_servidor()
+    {
+        using var main = new FakeServer { UploadStatus = 429 };
+        using var other = new FakeServer { DownloadStatus = 500 };
+        var r = await new SpeedTestService(Quick(main), _ => Task.FromResult<SpeedTestOptions?>(Quick(other) with { Server = "Outro" })).RunAsync(null, CancellationToken.None);
+        Assert.Null(r.Server);
+        Assert.Equal("Outro", r.UploadServer);
+        Assert.True(r.DownloadMbps > 0 && r.UploadMbps > 0);
+    }
+
+    [Fact]
+    public async Task Bloqueio_em_vigor_nem_procura_o_principal_e_falha_dupla_explica()
+    {
+        SpeedTestOptions closed;
+        using (var s = new FakeServer()) closed = Quick(s);
+        using var other = new FakeServer();
+        var blocked = new SpeedTestException("limite", retryAfter: TimeSpan.FromMinutes(5), refused: true);
+        var r = await new SpeedTestService(closed, _ => Task.FromResult<SpeedTestOptions?>(Quick(other) with { Server = "Outro" })).RunAsync(null, CancellationToken.None, blocked);
+        Assert.Equal("Outro", r.Server);
+        var ex = await Assert.ThrowsAsync<SpeedTestException>(() => new SpeedTestService(closed, _ => Task.FromResult<SpeedTestOptions?>(null)).RunAsync(null, CancellationToken.None, blocked));
+        Assert.StartsWith("limite", ex.Message);
+        // sem rede não é recusa: não troca de servidor
+        await Assert.ThrowsAsync<SpeedTestException>(() => new SpeedTestService(closed, _ => throw new InvalidOperationException()).RunAsync(null, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Link_rapido_termina_antes_para_poupar_dados()
     {
         using var server = new FakeServer();
