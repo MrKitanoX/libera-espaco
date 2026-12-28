@@ -37,7 +37,11 @@ public static class MoveFolderService
     internal const string TempSuffix = ".libera-mover";
     private const long Margin = 1L << 30;
 
+    /// <summary>Pasta na raiz do outro disco. O nome não lembra o de nenhum programa, para nenhuma varredura a confundir com sobra.</summary>
+    internal const string Container = "Programas movidos";
+
     private static readonly object Gate = new();
+    private static List<MovedFolder>? _known;
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     public static string FilePath => Path.Combine(Log.DataRoot, "moved-folders.json");
 
@@ -66,6 +70,7 @@ public static class MoveFolderService
         folder = folder.TrimEnd('\\');
         if (!Directory.Exists(folder)) return L.T("A pasta não existe mais.");
         if (folder.StartsWith(@"\\", StringComparison.Ordinal)) return L.T("Pastas de rede não podem ser movidas por aqui.");
+        if (IsInsideMoved(folder) || HoldsMoved(folder)) return L.T("Esta pasta guarda programas que já foram movidos. Use \"Trazer de volta\" na lista.");
         if (DiskService.IsProtectedForDelete(folder) || Reserved.Any(r => DiskService.IsUnder(folder, r) || DiskService.IsUnder(r, folder)) || folder.Split('\\').Contains("XboxGames", StringComparer.OrdinalIgnoreCase))
             return L.T("Esta pasta é do Windows, do seu perfil ou da Microsoft Store e não pode ser movida por aqui.");
         if (DiskService.IsUnder(AppContext.BaseDirectory, folder) || DiskService.IsUnder(Log.DataRoot, folder)) return L.T("O próprio LiberaEspaço está nesta pasta.");
@@ -97,10 +102,10 @@ public static class MoveFolderService
     public static List<string> RunningFrom(string folder)
         => SystemUsage.RunningPaths().Where(p => DiskService.IsUnder(p, folder)).Select(Path.GetFileName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    /// <summary>D:\LiberaEspaco\Movidos\Nome, com número se já existir.</summary>
+    /// <summary>D:\Programas movidos\Nome, com número se já existir.</summary>
     public static string TargetFor(string source, string drive)
     {
-        var path = Path.Combine(drive, "LiberaEspaco", "Movidos", Path.GetFileName(source.TrimEnd('\\')));
+        var path = Path.Combine(drive, Container, Path.GetFileName(source.TrimEnd('\\')));
         for (var i = 2; ; i++)
         {
             var candidate = i == 2 ? path : path + " (" + (i - 1) + ")";
@@ -134,7 +139,77 @@ public static class MoveFolderService
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(list, Options), Encoding.UTF8);
             File.Move(tmp, path, true);
+            _known = null;
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------ o que as outras páginas precisam saber
+
+    /// <summary>Usado nos testes, que têm o próprio registro.</summary>
+    internal static string? JournalOverride { get; set; }
+
+    /// <summary>Pastas movidas, sem ler o arquivo a cada chamada: as varreduras perguntam por item.</summary>
+    private static List<MovedFolder> Known()
+    {
+        lock (Gate) return _known ??= Load(JournalOverride);
+    }
+
+    internal static void Reload() { lock (Gate) _known = null; }
+
+    private static bool IsContainer(string path) => Path.GetDirectoryName(path) is { Length: <= 3 } && Path.GetFileName(path).Equals(Container, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>O caminho é, ou está dentro de, uma pasta movida. As varreduras por nome nunca oferecem nada daqui.</summary>
+    public static bool IsInsideMoved(string path)
+    {
+        path = path.TrimEnd('\\');
+        for (var p = path; !string.IsNullOrEmpty(p); p = Path.GetDirectoryName(p)) if (IsContainer(p)) return true;
+        return Known().Any(m => DiskService.IsUnder(path, m.Target));
+    }
+
+    /// <summary>Apagar este caminho levaria junto uma pasta movida que ainda está em uso pelo endereço antigo.</summary>
+    public static bool HoldsMoved(string path)
+    {
+        path = path.TrimEnd('\\');
+        return IsContainer(path) || Known().Any(m => DiskService.IsUnder(m.Target, path) && (m.Stage != MoveStage.Done || Junction.PointsTo(m.Source, m.Target)));
+    }
+
+    /// <summary>Se o caminho é o atalho que ficou no lugar de uma pasta movida, para onde ele leva.</summary>
+    public static string? TargetOfLink(string path)
+        => Known().FirstOrDefault(m => m.Source.Equals(path.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) && Junction.PointsTo(m.Source, m.Target))?.Target;
+
+    /// <summary>
+    /// Onde estão, no outro disco, os arquivos de um programa instalado em <paramref name="install"/>. Source é o endereço antigo equivalente.
+    /// Com o atalho funcionando, uma subpasta não entra: ela já é alcançada pelo endereço de sempre.
+    /// </summary>
+    public static List<(string Source, string Path)> FilesOf(string install)
+    {
+        install = install.TrimEnd('\\');
+        var list = new List<(string, string)>();
+        foreach (var m in Known().Where(m => m.Stage == MoveStage.Done))
+        {
+            if (DiskService.IsUnder(m.Source, install)) list.Add((m.Source, m.Target));
+            else if (DiskService.IsUnder(install, m.Source) && !Junction.PointsTo(m.Source, m.Target)) list.Add((install, m.Target + install[m.Source.Length..]));
+        }
+        return list.Where(x => Directory.Exists(x.Item2)).ToList();
+    }
+
+    /// <summary>A pasta do outro disco foi apagada, ou o usuário desistiu dela: tira o atalho que apontava para lá e o registro.</summary>
+    public static void Forget(string target, string? journal = null)
+    {
+        journal ??= JournalOverride;
+        foreach (var m in Load(journal).Where(m => m.Target.Equals(target.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+        {
+            if (Junction.PointsTo(m.Source, m.Target)) Directory.Delete(m.Source, false); // só o atalho
+            Store(m, true, journal);
+            RemoveEmptyContainer(m.Target);
+            Log.Info("Pasta movida saiu da lista: " + m.Source + " -> " + m.Target);
+        }
+    }
+
+    private static void RemoveEmptyContainer(string target)
+    {
+        try { if (Path.GetDirectoryName(target) is { } parent && IsContainer(parent) && Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent, false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn("Mover pasta: " + ex.Message); }
     }
 
     // ------------------------------------------------------------------------------------------------ ida
@@ -188,6 +263,13 @@ public static class MoveFolderService
     /// <summary>Traz a pasta de volta para o endereço original. Se falhar, ela continua funcionando no outro disco.</summary>
     public static void MoveBack(MovedFolder m, IProgress<MoveProgress>? progress, CancellationToken ct, string? journal = null)
     {
+        if (!Directory.Exists(m.Target)) throw new MoveException(L.T("Os arquivos não estão mais no outro disco."));
+        // o desinstalador ou alguém apagou só o atalho: refaz, e a volta segue igual
+        if (!Directory.Exists(m.Source) && !File.Exists(m.Source) && !Junction.IsLink(m.Source))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(m.Source)!);
+            Junction.Create(m.Source, m.Target);
+        }
         if (!Junction.PointsTo(m.Source, m.Target)) throw new MoveException(L.T("O endereço antigo não aponta mais para a pasta movida."));
         string temp = m.Source + TempSuffix, leaving = m.Target + TempSuffix;
         if (Directory.Exists(temp) || Directory.Exists(leaving)) throw new MoveException(L.F("Já existe uma pasta com o nome {0}.", Directory.Exists(temp) ? temp : leaving));
@@ -222,7 +304,7 @@ public static class MoveFolderService
             throw;
         }
         progress?.Report(new(L.T("Liberando o espaço no disco antigo…"), -1));
-        if (DeleteTree(leaving)) Store(m, true, journal);
+        if (DeleteTree(leaving)) { Store(m, true, journal); RemoveEmptyContainer(m.Target); }
         Log.Info("Pasta trazida de volta: " + m.Target + " -> " + m.Source);
     }
 

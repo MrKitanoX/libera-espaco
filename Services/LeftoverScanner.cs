@@ -536,14 +536,25 @@ public sealed class LeftoverScanner
 
     private static Confidence Cap(Confidence c, Confidence cap) => (Confidence)Math.Max((int)c, (int)cap);
 
-    private void Add(LeftoverKind kind, string path, Confidence conf, string reason, string valueName = "")
+    private void Add(LeftoverKind kind, string path, Confidence conf, string reason, string valueName = "", bool moved = false)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         if (kind is LeftoverKind.Folder or LeftoverKind.File or LeftoverKind.Shortcut && IsProtectedPath(path)) return;
+        if (kind is LeftoverKind.Folder or LeftoverKind.File && !moved && (MoveFolderService.IsInsideMoved(path) || MoveFolderService.HoldsMoved(path)))
+        {
+            Log.Info("Ignorado (guarda programas movidos de disco): " + path);
+            return;
+        }
         if (kind is LeftoverKind.Folder or LeftoverKind.File && BelongsToOtherProgram(path, out var owner))
         {
             Log.Info("Ignorado (pertence a outro programa instalado: " + owner + "): " + path);
             return;
+        }
+        // atalho deixado por Mover de disco: o que ocupa espaço é a pasta para onde ele leva, e o atalho sai junto com ela
+        if (kind == LeftoverKind.Folder && MoveFolderService.TargetOfLink(path) is { } target)
+        {
+            path = target;
+            reason = L.T("Arquivos deste programa que você moveu de disco");
         }
         if (kind == LeftoverKind.RegistryKey && _otherUninstallKeys.Contains(path.TrimEnd('\\'))) return;
         var item = new LeftoverItem { Kind = kind, Path = path, ValueName = valueName, Confidence = conf, Reason = reason };
@@ -569,10 +580,24 @@ public sealed class LeftoverScanner
                 && !hint.StartsWith(Temp, StringComparison.OrdinalIgnoreCase))
                 Add(LeftoverKind.Folder, hint, Confidence.High, L.T("Pasta do desinstalador/executável do programa"));
 
+        AddMovedFiles(install);
+
         if (_app.Kind == AppKind.StoreApp && _app.PackageFamilyName.Length > 0)
         {
             var pkg = Path.Combine(LocalAppData, "Packages", _app.PackageFamilyName);
             if (Directory.Exists(pkg)) Add(LeftoverKind.Folder, pkg, Confidence.High, L.T("Dados locais do pacote da Microsoft Store"));
+        }
+    }
+
+    /// <summary>Programa levado para outro disco pela página Mover de disco: o desinstalador costuma tirar só o atalho.</summary>
+    private void AddMovedFiles(string install)
+    {
+        if (install.Length == 0 || Depth(install) < 1) return;
+        foreach (var (source, path) in MoveFolderService.FilesOf(install))
+        {
+            // a pasta movida pode guardar mais de um programa; o endereço antigo diz de quem é, mesmo se o atalho já saiu
+            if (_otherPrograms.Any(o => o.InstallDir.Length > 0 && !o.InstallDir.Equals(install, StringComparison.OrdinalIgnoreCase) && DiskService.IsUnder(o.InstallDir, source))) continue;
+            Add(LeftoverKind.Folder, path, Confidence.High, L.T("Arquivos deste programa que você moveu de disco"), moved: true);
         }
     }
 

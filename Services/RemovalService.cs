@@ -76,6 +76,7 @@ public static class RemovalService
 
                     if (outcome.Ok)
                     {
+                        if (item.Kind == LeftoverKind.Folder && !outcome.Scheduled) MoveFolderService.Forget(item.Path);
                         item.Status = outcome.Scheduled ? L.T("Agendado para a reinicialização") : outcome.Recycled ? L.T("Movido para a Lixeira") : L.T("Removido");
                         item.Failed = false;
                         if (outcome.Scheduled) summary.Scheduled++;
@@ -123,6 +124,9 @@ public static class RemovalService
     {
         var path = item.Path;
         if (!Directory.Exists(path) && !File.Exists(path)) return Outcome.Done;
+
+        // atalho de uma pasta movida: sai só ele, os arquivos do outro disco têm o próprio item
+        if (MoveFolderService.TargetOfLink(path) is not null) { Directory.Delete(path, false); return Outcome.Done; }
 
         if (force) ProcessUtil.KillProcessesUnder(path);
 

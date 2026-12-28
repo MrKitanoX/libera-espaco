@@ -3,6 +3,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using LiberaEspaco.Infrastructure;
 using LiberaEspaco.Models;
+using LiberaEspaco.Native;
 using LiberaEspaco.Services;
 using LiberaEspaco.Views;
 
@@ -19,6 +20,21 @@ public sealed record MovedRow(MovedFolder Folder)
     public string Name => System.IO.Path.GetFileName(Folder.Source);
     public string Detail => Folder.Source + "  →  " + Folder.Target;
     public string SizeText => Format.Bytes(Folder.Bytes);
+
+    private readonly bool _linked = Junction.PointsTo(Folder.Source, Folder.Target), _hasFiles = Directory.Exists(Folder.Target),
+        _sourceFree = !Directory.Exists(Folder.Source) && !Junction.IsLink(Folder.Source);
+    private readonly bool _driveReady = Directory.Exists(System.IO.Path.GetPathRoot(Folder.Target));
+    public bool HasFiles => _hasFiles;
+    public bool IsFine => _linked && _hasFiles;
+    /// <summary>O endereço antigo está livre ou ainda aponta para cá.</summary>
+    public bool CanGoBack => _hasFiles && (_linked || _sourceFree);
+    /// <summary>Com o disco desligado não dá para saber: nada é oferecido.</summary>
+    public bool CanDiscard => _driveReady && !IsFine;
+    public string DiscardText => _hasFiles ? L.T("Apagar o que sobrou") : L.T("Tirar da lista");
+    public string Problem => IsFine ? "" : !_driveReady ? L.F("O disco {0} não está ligado.", Folder.Target[..2])
+        : !_hasFiles ? L.T("Os arquivos não estão mais no outro disco.")
+        : _sourceFree ? L.T("O endereço antigo sumiu. O programa foi desinstalado?")
+        : L.T("Há outra pasta no endereço antigo. O programa foi instalado de novo?");
 }
 
 /// <summary>Página Mover de disco.</summary>
@@ -36,6 +52,7 @@ public sealed class MoveViewModel : PageViewModel
         MoveCommand = new RelayCommand(p => { if (p is MoveCandidate c) _ = MoveAsync(c.Path); }, _ => !IsBusy && Destination is not null);
         ChooseCommand = new RelayCommand(Choose, () => !IsBusy && Destination is not null);
         BackCommand = new RelayCommand(p => { if (p is MovedRow r) _ = BackAsync(r); }, _ => !IsBusy);
+        DiscardCommand = new RelayCommand(p => { if (p is MovedRow r) _ = SafeAsync(() => DiscardAsync(r)); }, _ => !IsBusy);
         OpenCommand = new RelayCommand(p => { if (p is string path) ProcessUtil.OpenFolder(path); });
     }
 
@@ -48,6 +65,7 @@ public sealed class MoveViewModel : PageViewModel
     public RelayCommand MoveCommand { get; }
     public RelayCommand ChooseCommand { get; }
     public RelayCommand BackCommand { get; }
+    public RelayCommand DiscardCommand { get; }
     public RelayCommand OpenCommand { get; }
 
     private DriveChoice? _destination;
@@ -168,6 +186,30 @@ public sealed class MoveViewModel : PageViewModel
         var ok = false;
         await WorkAsync(L.T("Lendo a pasta…"), (progress, ct) => { MoveFolderService.MoveBack(row.Folder, progress, ct); ok = true; });
         if (ok) Status(L.F("{0} voltou para o endereço original.", row.Name));
+        await RefreshDrivesAsync();
+    }
+
+    /// <summary>O programa saiu, mas a pasta ficou no outro disco (ou o contrário).</summary>
+    private async Task DiscardAsync(MovedRow row)
+    {
+        if (IsBusy || !new MovedRow(row.Folder).CanDiscard) { ShowMoved(); return; }
+        var target = row.Folder.Target;
+        if (!row.HasFiles)
+        {
+            if (!ConfirmDialog.Ask("move.forget", L.T("Tirar da lista"), row.Detail + "\n\n" + L.T("Nenhum arquivo é apagado: sai só o registro e, se ainda existir, o atalho que ficou no endereço antigo. Se o disco apenas mudou de letra, não continue."), L.T("Tirar da lista"))) return;
+        }
+        else
+        {
+            if (!AskToClose(target)) return;
+            List<(string, long)> list = [(target, await Task.Run(() => SizeOf(target)))];
+            if (!RecycleHelper.Confirm("move.discard", L.T("Apagar o que sobrou"), list, L.T("pasta"))) return;
+            var gone = false;
+            await RunBusyAsync(L.T("Movendo para a Lixeira…"), ct => Task.Run(() =>
+                RecycleHelper.Send(list.Select(i => (i.Item1, i.Item2, (Action<bool, string>)((done, text) => { gone = done; if (!done) Status(text); }))), L.T("Mover de disco"), ct), ct));
+            if (!gone) return;
+        }
+        await Task.Run(() => MoveFolderService.Forget(target));
+        Status(L.F("{0} saiu da lista.", row.Name));
         await RefreshDrivesAsync();
     }
 

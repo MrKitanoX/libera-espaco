@@ -134,5 +134,18 @@
  "O LiberaEspaço continua aberto": "LiberaEspaço is still open",
  "Ele está perto do relógio. Para sair, clique no ícone com o botão direito.": "It's near the clock. To quit, right-click the icon.",
  "Já há uma limpeza ou análise em andamento.": "A cleanup or scan is already running.",
- "A limpeza não terminou. Abra o LiberaEspaço para ver o que houve.": "The cleanup didn't finish. Open LiberaEspaço to see what happened."
+ "A limpeza não terminou. Abra o LiberaEspaço para ver o que houve.": "The cleanup didn't finish. Open LiberaEspaço to see what happened.",
+ "Esta pasta guarda programas que já foram movidos. Use \"Trazer de volta\" na lista.": "This folder holds programs that were already moved. Use \"Move back\" in the list.",
+ "Os arquivos não estão mais no outro disco.": "The files are no longer on the other drive.",
+ "Arquivos deste programa que você moveu de disco": "Files of this program that you moved to another drive",
+ "Apagar o que sobrou": "Delete what's left",
+ "Tirar da lista": "Remove from list",
+ "O disco {0} não está ligado.": "Drive {0} isn't connected.",
+ "O endereço antigo sumiu. O programa foi desinstalado?": "The old path is gone. Was the program uninstalled?",
+ "Há outra pasta no endereço antigo. O programa foi instalado de novo?": "There's another folder at the old path. Was the program reinstalled?",
+ "Nenhum arquivo é apagado: sai só o registro e, se ainda existir, o atalho que ficou no endereço antigo. Se o disco apenas mudou de letra, não continue.": "No file is deleted: only the record goes and, if it still exists, the link left at the old path. If the drive only changed letters, don't continue.",
+ "{0} saiu da lista.": "{0} removed from the list.",
+ "Testa a velocidade, acha onde a conexão falha e troca o servidor DNS.": "Tests the speed, finds where the connection fails and changes the DNS server.",
+ "Acha a mesma foto em tamanhos diferentes e fotos em sequência.": "Finds the same photo in different sizes and burst photos.",
+ "Leva programas e jogos para outro disco sem parar de funcionar.": "Takes programs and games to another drive, and they keep working."
 }

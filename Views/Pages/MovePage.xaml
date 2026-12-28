@@ -76,16 +76,21 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource OkBrush}" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource OkBrush}" HorizontalAlignment="Left" Visibility="{Binding IsFine, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource WarnBrush}" HorizontalAlignment="Left" Visibility="{Binding IsFine, Converter={StaticResource BoolToVis}, ConverterParameter=Inverse}"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource RowName}"/>
                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource RowDetail}"/>
+                                            <TextBlock Text="{Binding Problem}" FontSize="12" Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource EmptyToVis}}"/>
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0"/>
-                                        <Button Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE838;" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{l:T 'Abrir no Explorer'}" AutomationProperties.Name="{l:T 'Abrir no Explorer'}"
+                                        <Button Grid.Column="3" Visibility="{Binding HasFiles, Converter={StaticResource BoolToVis}}" Style="{StaticResource IconButton}" Content="&#xE838;" VerticalAlignment="Center" Margin="0,0,6,0" ToolTip="{l:T 'Abrir no Explorer'}" AutomationProperties.Name="{l:T 'Abrir no Explorer'}"
                                                 Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Folder.Target}"/>
-                                        <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="{l:T 'Trazer de volta'}" VerticalAlignment="Center"
+                                        <Button Grid.Column="5" Content="{Binding DiscardText}" VerticalAlignment="Center" Visibility="{Binding CanDiscard, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.DiscardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                        <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="{l:T 'Trazer de volta'}" VerticalAlignment="Center" Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVis}}"
                                                 Command="{Binding DataContext.BackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
                                     </Grid>
                                 </DataTemplate>

@@ -166,6 +166,7 @@ public static class DiskService
         var root = Path.GetPathRoot(path)?.TrimEnd('\\') ?? "";
         if (p.Length == 0 || p.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
         if (IsInWindowsFolder(p)) return true;
+        if (MoveFolderService.HoldsMoved(p)) return true;
         // a própria pasta ou uma que a contém: apagar "AppData" ou "Users" levaria junto as pastas protegidas
         if (ProtectedFolders.Any(f => IsUnder(f, p))) return true;
         // outros usuários do PC: C:\Users\Fulano
