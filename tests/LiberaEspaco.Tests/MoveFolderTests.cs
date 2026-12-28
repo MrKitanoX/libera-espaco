@@ -87,10 +87,9 @@ public class MoveFolderTests : IDisposable
     {
         var before = Fill();
         using var cts = new CancellationTokenSource();
-        var progress = new Direct(p => { if (p.Percent > 1) cts.Cancel(); });
+        var progress = new Direct(_ => cts.Cancel());
         for (var i = 0; i < 40; i++) _tmp.Write(@"jogos\Jogo\muitos\" + i + ".bin", new string((char)('a' + i % 20), 2_000_000));
         before = Snapshot(Source);
-        cts.CancelAfter(30);
         try { MoveFolderService.Move(Source, Target, progress, cts.Token, Journal); Assert.Fail("deveria ter cancelado"); }
         catch (OperationCanceledException) { }
         AssertUntouched(before);

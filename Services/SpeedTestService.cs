@@ -215,7 +215,9 @@ public sealed class SpeedTestService(SpeedTestOptions? options = null, Func<Canc
                 if (state.Refused is { } refused && (measured || Volatile.Read(ref state.Active) * 2 <= connections)) { error = refused; break; }
                 if (t - lastProgress > _o.StallSeconds)
                     throw state.LastError is { } last ? Describe(last) : new SpeedTestException(L.T("A conexão parou de responder no meio do teste. Tente de novo."));
-                if (t >= _o.PhaseSeconds || written >= _o.MaxPhaseBytes && measured) break;
+                // PC engasgado: a fase pode chegar ao fim com uma leitura só depois do aquecimento, e aí espera a próxima
+                var enough = t >= _o.PhaseSeconds * 3 || SpeedTestMath.Throughput(samples, _o.WarmupSeconds, _o.MinWindowSeconds) is not null;
+                if (enough && (t >= _o.PhaseSeconds || written >= _o.MaxPhaseBytes && measured)) break;
             }
         }
         finally

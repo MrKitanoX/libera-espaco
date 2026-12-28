@@ -419,7 +419,7 @@ public static class MoveFolderService
         foreach (var d in list.Folders) Directory.CreateDirectory(Path.Combine(target, d.Relative));
 
         long done = 0;
-        var clock = Environment.TickCount64;
+        long clock = 0; // o primeiro aviso sai na hora, os outros a cada 200 ms
         void Report(string stage, long extra, double from)
         {
             if (Environment.TickCount64 - clock < 200) return;
