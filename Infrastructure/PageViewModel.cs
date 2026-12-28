@@ -28,8 +28,9 @@ public abstract class PageViewModel : ObservableObject
         get => _isBusy;
         protected set
         {
-            if (!Set(ref _isBusy, value)) return;
-            _workIsReadOnly = Loading.Value;
+            if (value == _isBusy) return;
+            _workIsReadOnly = Loading.Value; // antes de avisar: quem reage a IsBusy já encontra o valor certo
+            Set(ref _isBusy, value);
             RelayCommand.Refresh();
         }
     }
